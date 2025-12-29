@@ -7,7 +7,12 @@ namespace GnarShredder.Services;
 
 public class GeminiCliService
 {
-    private readonly string _geminiCliPath = "gemini";
+    private readonly string _geminiCliPath;
+
+    public GeminiCliService(string cliPath = "gemini")
+    {
+        _geminiCliPath = cliPath ?? "gemini";
+    }
 
     public async Task<ChatMessage> ExecutePromptAsync(string prompt, string? currentDirectory = null, Action<string>? onStreamEvent = null)
     {

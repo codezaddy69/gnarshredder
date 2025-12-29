@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text.Json;
 
 namespace GnarShredder.Models;
 
@@ -26,26 +27,22 @@ public class AppConfig
         try
         {
             var directory = Path.GetDirectoryName(GetConfigPath());
-            if (!string.IsNullOrEmpty(directory))
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
             {
                 Directory.CreateDirectory(directory);
             }
 
-            var configDir = Path.GetDirectoryName(GetConfigPath());
-            if (!string.IsNullOrEmpty(configDir) && !Directory.Exists(configDir))
-            {
-                Directory.CreateDirectory(configDir);
-            }
-
-            var json = System.Text.Json.JsonSerializer.Serialize(this, new System.Text.Json.JsonSerializerOptions
+            var options = new JsonSerializerOptions
             {
                 WriteIndented = true
-            });
+            };
+
+            var json = JsonSerializer.Serialize(this, options);
             File.WriteAllText(GetConfigPath(), json);
         }
-        catch (Exception ex)
+        catch (Exception saveEx)
         {
-            throw new InvalidOperationException($"Failed to save config: {ex.Message}", ex);
+            throw new InvalidOperationException($"Failed to save config: {saveEx.Message}", saveEx);
         }
     }
 
@@ -60,10 +57,10 @@ public class AppConfig
             }
 
             var json = File.ReadAllText(configPath);
-            var config = System.Text.Json.JsonSerializer.Deserialize<AppConfig>(json);
+            var config = JsonSerializer.Deserialize<AppConfig>(json);
             return config ?? new AppConfig();
         }
-        catch (Exception ex)
+        catch
         {
             return new AppConfig();
         }
@@ -71,23 +68,36 @@ public class AppConfig
 
     public static string FindGeminiCliExecutable()
     {
-        var potentialPaths = new[]
-        {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "npm", "gemini-cli.cmd"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "npm", "gemini-cli.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm", "gemini-cli.cmd"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm", "gemini-cli.exe"),
-            Environment.ExpandEnvironmentVariables("%APPDATA%\\npm\\gemini-cli.cmd").Replace("%APPDATA%", Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) ?? ""),
-            Environment.ExpandEnvironmentVariables("%APPDATA%\\npm\\gemini-cli.exe").Replace("%APPDATA%", Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) ?? ""),
-            Environment.ExpandEnvironmentVariables("%LOCALAPPDATA%\\npm\\gemini-cli.cmd").Replace("%LOCALAPPDATA%", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) ?? ""),
-            Environment.ExpandEnvironmentVariables("%LOCALAPPDATA%\\npm\\gemini-cli.exe").Replace("%LOCALAPPDATA%", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) ?? "")
-        };
+        var appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var applicationDataPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 
-        foreach (var path in potentialPaths)
+        if (!string.IsNullOrEmpty(applicationDataPath))
         {
-            if (File.Exists(path))
+            var npmAppDataPath = Path.Combine(applicationDataPath, "npm", "gemini-cli.exe");
+            if (File.Exists(npmAppDataPath))
             {
-                return path;
+                return npmAppDataPath;
+            }
+
+            var npmAppDataCmd = Path.Combine(applicationDataPath, "npm", "gemini-cli.cmd");
+            if (File.Exists(npmAppDataCmd))
+            {
+                return npmAppDataCmd;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(appDataPath))
+        {
+            var npmLocalAppDataPath = Path.Combine(appDataPath, "npm", "gemini-cli.exe");
+            if (File.Exists(npmLocalAppDataPath))
+            {
+                return npmLocalAppDataPath;
+            }
+
+            var npmLocalAppDataCmd = Path.Combine(appDataPath, "npm", "gemini-cli.cmd");
+            if (File.Exists(npmLocalAppDataCmd))
+            {
+                return npmLocalAppDataCmd;
             }
         }
 

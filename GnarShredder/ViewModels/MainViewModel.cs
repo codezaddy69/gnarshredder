@@ -28,6 +28,17 @@ public class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    public string CurrentPath
+    {
+        get => Config.ProjectDirectory;
+        set
+        {
+            Config.ProjectDirectory = value;
+            OnPropertyChanged();
+            LoadProjectFiles();
+        }
+    }
+
     public string SelectedTab
     {
         get => _selectedTab;
@@ -66,7 +77,7 @@ public class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SelectedTab));
     }
 
-    private void SaveConfig()
+    public void SaveConfig()
     {
         Config.Save();
     }
