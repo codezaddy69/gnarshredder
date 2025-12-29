@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\rogue\\Code\\prompts\\Tools\\gnarshredder\\GnarShredder\\GnarShredder.csproj": {}
+    "C:\\Users\\rogue\\code\\prompts\\tools\\gnarshredder\\gnarshredder\\GnarShredder.csproj": {}
   },
   "projects": {
-    "C:\\Users\\rogue\\Code\\prompts\\Tools\\gnarshredder\\GnarShredder\\GnarShredder.csproj": {
+    "C:\\Users\\rogue\\code\\prompts\\tools\\gnarshredder\\gnarshredder\\GnarShredder.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\rogue\\Code\\prompts\\Tools\\gnarshredder\\GnarShredder\\GnarShredder.csproj",
+        "projectUniqueName": "C:\\Users\\rogue\\code\\prompts\\tools\\gnarshredder\\gnarshredder\\GnarShredder.csproj",
         "projectName": "GnarShredder",
-        "projectPath": "C:\\Users\\rogue\\Code\\prompts\\Tools\\gnarshredder\\GnarShredder\\GnarShredder.csproj",
+        "projectPath": "C:\\Users\\rogue\\code\\prompts\\tools\\gnarshredder\\gnarshredder\\GnarShredder.csproj",
         "packagesPath": "C:\\Users\\rogue\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\rogue\\Code\\prompts\\Tools\\gnarshredder\\GnarShredder\\obj\\",
+        "outputPath": "C:\\Users\\rogue\\code\\prompts\\tools\\gnarshredder\\gnarshredder\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

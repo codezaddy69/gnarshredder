@@ -22,7 +22,28 @@ public partial class OptionsView
             var viewModel = DataContext as ViewModels.MainViewModel;
             if (viewModel != null)
             {
-                viewModel.CurrentPath = dialog.FolderName;
+                viewModel.Config.ProjectDirectory = dialog.FolderName;
+                viewModel.SaveConfig();
+            }
+        }
+    }
+
+    private void OnGeminiCliBrowseClick(object sender, System.Windows.RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select gemini-cli Executable",
+            Filter = "Executable Files (*.exe)|*.exe|All Files (*.*)|*.*",
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            var viewModel = DataContext as ViewModels.MainViewModel;
+            if (viewModel != null)
+            {
+                viewModel.Config.GeminiCliPath = dialog.FileName;
+                viewModel.SaveConfig();
             }
         }
     }

@@ -115,12 +115,27 @@ GnarShredder provides a polished graphical interface for Google's gemini-cli, fe
 
 ### Configuration
 
-1. **Open GnarShredder**: Launch the application
-2. **Navigate to Options**: Click the ⚙️ Options button in the sidebar
-3. **Select Model**: Choose your preferred Gemini model from the dropdown
-4. **Set Project Directory**: Click Browse to select your project folder
-5. **Configure Output**: Select stream-json for real-time updates
-6. **Enable Auto-Approve**: Check to automatically approve tool executions
+1. **Open GnarShredder**: Launch the application (configuration auto-loads from saved settings)
+2. **Navigate to Options**: Click on ⚙️ Options button in sidebar
+3. **Select gemini-cli Executable**: Use file picker to locate gemini-cli.exe
+   - Auto-detects from npm installation directories
+   - Falls back to "gemini" command if not found
+   - Saves path to configuration file for future use
+4. **Select Model**: Choose your preferred Gemini model from the dropdown
+   - gemini-2.5-flash (default, fastest)
+   - gemini-2.5-pro (most capable)
+   - gemini-3.0-flash (newest model)
+   - gemini-3.0-flash-exp (experimental)
+5. **Set Project Directory**: Click Browse to select your project folder
+6. **Configure Output**: Select stream-json for real-time updates
+7. **Enable Auto-Approve**: Check to automatically approve tool executions
+8. **Save Automatically**: All options save automatically when changed
+
+**Configuration File**:
+- Location: `%LOCALAPPDATA%\GnarShredder\gnarshredder-config.json`
+- Auto-saves on every change
+- Auto-loads on application start
+- Manual save button also available in Options panel
 
 ### Chatting with gemini-cli
 

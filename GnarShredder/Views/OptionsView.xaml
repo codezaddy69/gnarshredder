@@ -14,6 +14,45 @@
                        FontSize="18"
                        Margin="0,0,0,20" />
 
+            <TextBlock Text="gemini-cli Executable"
+                       Style="{StaticResource BaseTextStyle}"
+                       FontWeight="SemiBold"
+                       Margin="0,0,0,10" />
+
+            <Grid Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox Grid.Column="0"
+                         Text="{Binding Config.GeminiCliPath}"
+                         Padding="12,8"
+                         Background="{StaticResource SecondaryBrush}"
+                         Foreground="{StaticResource TextBrush}"
+                         BorderThickness="0"
+                         VerticalContentAlignment="Center"
+                         CaretBrush="{StaticResource TextBrush}"
+                         SelectionBrush="{StaticResource AccentBrush}">
+                    <TextBox.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="CornerRadius" Value="4,0,0,4" />
+                            </Style>
+                        </TextBox.Resources>
+                </TextBox>
+
+                <Button Grid.Column="1"
+                        Content="📂 Browse"
+                        Click="OnGeminiCliBrowseClick"
+                        Style="{StaticResource GlassButtonStyle}">
+                    <Button.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="CornerRadius" Value="0,4,4,0" />
+                            </Style>
+                        </Button.Resources>
+                </Button>
+            </Grid>
+
             <TextBlock Text="Model Selection"
                        Style="{StaticResource BaseTextStyle}"
                        FontWeight="SemiBold"
@@ -23,7 +62,8 @@
                       SelectedIndex="0"
                       Background="{StaticResource SecondaryBrush}"
                       Foreground="{StaticResource TextBrush}"
-                      BorderThickness="0">
+                      BorderThickness="0"
+                      Text="{Binding Config.SelectedModel}">
                 <ComboBox.Resources>
                         <Style TargetType="Border">
                             <Setter Property="CornerRadius" Value="4" />
@@ -47,7 +87,7 @@
                 </Grid.ColumnDefinitions>
 
                 <TextBox Grid.Column="0"
-                         Text="{Binding CurrentPath}"
+                         Text="{Binding Config.ProjectDirectory}"
                          Padding="12,8"
                          Background="{StaticResource SecondaryBrush}"
                          Foreground="{StaticResource TextBrush}"
@@ -63,7 +103,7 @@
                 </TextBox>
 
                 <Button Grid.Column="1"
-                        Content="Browse..."
+                        Content="📂 Browse"
                         Click="OnBrowseClick"
                         Style="{StaticResource GlassButtonStyle}">
                     <Button.Resources>
@@ -74,6 +114,24 @@
                 </Button>
             </Grid>
 
+            <Border Margin="0,0,0,20"
+                    Background="{StaticResource SecondaryBrush}"
+                    CornerRadius="4"
+                    Padding="12">
+                <StackPanel>
+                    <TextBlock Text="Current Path:"
+                               Style="{StaticResource BaseTextStyle}"
+                               Foreground="{StaticResource TextDimBrush}"
+                               FontSize="11" />
+                    <TextBlock Text="{Binding Config.GeminiCliPath}"
+                               Style="{StaticResource BaseTextStyle}"
+                               Foreground="{StaticResource AccentBrush}"
+                               TextWrapping="Wrap"
+                               FontSize="12"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+
             <TextBlock Text="Output Format"
                        Style="{StaticResource BaseTextStyle}"
                        FontWeight="SemiBold"
@@ -83,19 +141,21 @@
                       SelectedIndex="0"
                       Background="{StaticResource SecondaryBrush}"
                       Foreground="{StaticResource TextBrush}"
-                      BorderThickness="0">
+                      BorderThickness="0"
+                      Text="{Binding Config.OutputFormat}">
                 <ComboBox.Resources>
                         <Style TargetType="Border">
                             <Setter Property="CornerRadius" Value="4" />
                         </Style>
                     </ComboBox.Resources>
-                <ComboBoxItem Content="Stream JSON (Recommended)" Foreground="{StaticResource TextBrush}" />
-                <ComboBoxItem Content="Text" Foreground="{StaticResource TextBrush}" />
-                <ComboBoxItem Content="JSON" Foreground="{StaticResource TextBrush}" />
+                <ComboBoxItem Content="Stream JSON (Recommended)" Foreground="{StaticResource TextBrush}" Tag="stream-json" />
+                <ComboBoxItem Content="Text" Foreground="{StaticResource TextBrush}" Tag="text" />
+                <ComboBoxItem Content="JSON" Foreground="{StaticResource TextBrush}" Tag="json" />
             </ComboBox>
 
             <CheckBox Content="Auto-approve tool executions"
                       Margin="0,0,0,20"
+                      IsChecked="{Binding Config.AutoApproveTools}"
                       Foreground="{StaticResource TextBrush}" />
 
             <TextBlock Text="About"

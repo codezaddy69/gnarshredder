@@ -10,22 +10,21 @@ namespace GnarShredder.ViewModels;
 
 public class MainViewModel : INotifyPropertyChanged
 {
-    private string _currentPath = string.Empty;
     private string _selectedTab = "Chat";
+    private AppConfig _config = new AppConfig();
 
     public ObservableCollection<ChatMessage> ChatMessages { get; } = new();
     public ObservableCollection<ProjectFile> ProjectFiles { get; } = new();
     public string InputText { get; set; } = string.Empty;
     public bool IsProcessing { get; set; }
 
-    public string CurrentPath
+    public AppConfig Config
     {
-        get => _currentPath;
+        get => _config;
         set
         {
-            _currentPath = value;
+            _config = value;
             OnPropertyChanged();
-            LoadProjectFiles();
         }
     }
 
@@ -41,14 +40,17 @@ public class MainViewModel : INotifyPropertyChanged
 
     public ICommand SelectTabCommand { get; }
     public ICommand SendMessageCommand { get; }
+    public ICommand SaveConfigCommand { get; }
 
     private readonly GeminiCliService _geminiService;
 
     public MainViewModel()
     {
-        _geminiService = new GeminiCliService();
+        _config = AppConfig.Load();
+        _geminiService = new GeminiCliService(Config.GeminiCliPath);
         SelectTabCommand = new RelayCommand<string>(SelectTab);
         SendMessageCommand = new RelayCommand(SendMessage, () => !IsProcessing && !string.IsNullOrWhiteSpace(InputText));
+        SaveConfigCommand = new RelayCommand(SaveConfig);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -62,6 +64,11 @@ public class MainViewModel : INotifyPropertyChanged
     {
         SelectedTab = tab ?? "Chat";
         OnPropertyChanged(nameof(SelectedTab));
+    }
+
+    private void SaveConfig()
+    {
+        Config.Save();
     }
 
     private async void SendMessage()
@@ -87,7 +94,7 @@ public class MainViewModel : INotifyPropertyChanged
         {
             var response = await _geminiService.ExecutePromptAsync(
                 userMessage.Content,
-                CurrentPath,
+                Config.ProjectDirectory,
                 streamEvent =>
                 {
                     var lastMessage = ChatMessages.LastOrDefault();
@@ -147,14 +154,14 @@ public class MainViewModel : INotifyPropertyChanged
     {
         ProjectFiles.Clear();
 
-        if (string.IsNullOrEmpty(CurrentPath))
+        if (string.IsNullOrEmpty(Config.ProjectDirectory))
         {
             return;
         }
 
         try
         {
-            var directoryInfo = new DirectoryInfo(CurrentPath);
+            var directoryInfo = new DirectoryInfo(Config.ProjectDirectory);
 
             foreach (var directory in directoryInfo.GetDirectories())
             {
