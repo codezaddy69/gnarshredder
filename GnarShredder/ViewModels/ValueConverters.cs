@@ -1,0 +1,59 @@
+using System;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Data;
+using System.Windows.Media;
+
+namespace GnarShredder.ViewModels;
+
+public class BoolToBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (value is bool isError && isError)
+        {
+            return new SolidColorBrush(Color.FromRgb(255, 68, 68));
+        }
+        return new SolidColorBrush(Color.FromRgb(45, 45, 45));
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        throw new NotImplementedException();
+    }
+}
+
+public class InverseBoolConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        return value is bool boolValue ? !boolValue : true;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        return value is bool boolValue ? !boolValue : false;
+    }
+}
+
+public class TabTitleConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        return value?.ToString() switch
+        {
+            "Chat" => "💬 Chat",
+            "Project" => "📁 Project",
+            "Options" => "⚙️ Options",
+            "History" => "📋 History",
+            "Favorites" => "⭐ Favorites",
+            "Search" => "🔍 Search",
+            _ => value?.ToString() ?? "GnarShredder"
+        };
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        throw new NotImplementedException();
+    }
+}

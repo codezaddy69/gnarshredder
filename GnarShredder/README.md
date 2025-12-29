@@ -1,0 +1,246 @@
+# GnarShredder
+
+A modern WPF UI for gemini-cli with black glass aesthetics, built on .NET 10.
+
+![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
+![Framework](https://img.shields.io/badge/.NET-10.0-purple.svg)
+![License](https://img.shields.io/badge/license-MIT-green.svg)
+
+## Overview
+
+GnarShredder provides a polished graphical interface for Google's gemini-cli, featuring a modern black glass aesthetic with icon-based navigation. It enables seamless interaction with AI-powered development assistance through a rich chat interface, project file browsing, and comprehensive configuration options.
+
+## Features
+
+### Navigation
+- **Left Sidebar Navigation**: 220px sidebar with emoji icons for intuitive navigation
+- **Icon-Based Menu**: 💬 Chat, 📁 Project, ⚙️ Options, 📋 History, ⭐ Favorites, 🔍 Search
+- **Active Tab Highlighting**: Visual indication of current tab with accent border
+- **Hover Effects**: Interactive feedback on all navigation items
+
+### Chat Interface
+- **Real-Time Streaming**: Live updates using gemini-cli's stream-json format
+- **Message History**: Persistent chat with role indicators (User, Assistant, System)
+- **Error Highlighting**: Red highlighting for system errors
+- **Input Controls**: Polished text input with send button and processing states
+
+### Project Browser
+- **Current Directory Display**: Shows active project path
+- **File Navigation**: Browse and view project files with type-based categorization
+- **File Metadata**: Display name, size, type, and last modified timestamp
+- **Type Categories**: Code, Markdown, Image, Config, and Other files
+
+### Options Panel
+- **Model Selection**: Choose from gemini-2.5-flash, gemini-2.5-pro, gemini-3.0-flash, gemini-3.0-flash-exp
+- **Project Directory**: Browse and select project folders
+- **Output Format**: Configure stream-json (recommended), text, or JSON output
+- **Auto-Approve**: Toggle automatic tool execution approval
+- **About Section**: Application version and information
+
+### Theme
+- **Black Glass Aesthetic**: Modern dark theme with glass effects
+- **Consistent White Text**: High contrast for readability
+- **Accent Colors**: Blue (#0078D4) for highlights and active states
+- **Rounded Corners**: Modern 4px border radius throughout
+
+## Requirements
+
+- .NET 10.0 or later
+- gemini-cli installed globally
+  ```bash
+  npm install -g @google/gemini-cli
+  ```
+- Windows 10/11 with DWM composition enabled
+
+## Architecture
+
+### MVVM Pattern
+- **Models**: Data structures (`ChatMessage`, `ProjectFile`)
+- **ViewModels**: Business logic and state (`MainViewModel`, `RelayCommand`, `ValueConverters`)
+- **Views**: User interface (`ChatView`, `ProjectView`, `OptionsView`, `MainWindow`)
+- **Services**: External integration (`GeminiCliService`, `GlassEffectHelper`)
+
+### Components
+
+#### Models
+- **ChatMessage**: Represents chat messages with role, content, timestamp, and error handling
+- **ProjectFile**: Represents project files with metadata (name, size, type, last modified)
+
+#### ViewModels
+- **MainViewModel**: Main application state management with chat messages, project files, and commands
+- **RelayCommand**: ICommand implementation for MVVM pattern
+- **ValueConverters**: Value converters for UI bindings (BoolToBrush, InverseBool, TabTitle)
+
+#### Views
+- **ChatView**: Chat interface with message history and input controls
+- **ProjectView**: Project file browser with type categorization
+- **OptionsView**: Settings panel for gemini-cli configuration
+- **MainWindow**: Main application window with left sidebar navigation
+
+#### Services
+- **GeminiCliService**: Headless gemini-cli integration with streaming JSON support
+  - Parses JSON events: `init`, `message`, `tool_use`, `tool_result`, `error`, `result`
+  - Real-time streaming with callback support
+  - Error handling and timeout management
+
+#### Helpers
+- **GlassEffectHelper**: Windows DWM glass effect implementation
+  - Extends frame into client area
+  - Applies transparent background with fallback
+
+## Usage
+
+### Installation
+
+1. **Clone the repository**:
+   ```bash
+   git clone https://github.com/yourusername/gnarshredder.git
+   cd gnarshredder/GnarShredder
+   ```
+
+2. **Restore dependencies**:
+   ```bash
+   dotnet restore
+   ```
+
+3. **Build the project**:
+   ```bash
+   dotnet build
+   ```
+
+4. **Run the application**:
+   ```bash
+   dotnet run
+   ```
+
+### Configuration
+
+1. **Open GnarShredder**: Launch the application
+2. **Navigate to Options**: Click the ⚙️ Options button in the sidebar
+3. **Select Model**: Choose your preferred Gemini model from the dropdown
+4. **Set Project Directory**: Click Browse to select your project folder
+5. **Configure Output**: Select stream-json for real-time updates
+6. **Enable Auto-Approve**: Check to automatically approve tool executions
+
+### Chatting with gemini-cli
+
+1. **Navigate to Chat**: Click the 💬 Chat button in the sidebar
+2. **Type Your Prompt**: Enter your message in the input field
+3. **Send Message**: Click Send or press Enter
+4. **View Response**: Watch real-time streaming updates in the chat window
+5. **Interact with Tools**: See tool usage events (search, file edits, etc.)
+
+### Browsing Project Files
+
+1. **Navigate to Project**: Click the 📁 Project button in the sidebar
+2. **View Files**: Browse your project structure
+3. **See Metadata**: View file types, sizes, and modification dates
+4. **Change Directory**: Navigate to Options to select a different folder
+
+## Integration with gemini-cli
+
+### Headless Mode
+- Uses `--prompt` flag for non-interactive mode
+- `--output-format stream-json` for real-time event streaming
+- Parses JSON events for messages, tool usage, and errors
+- Supports custom working directories for project context
+
+### Event Types Handled
+- **init**: Session initialization with model selection
+- **message**: User prompts and assistant responses
+- **tool_use**: Tool call requests with parameters
+- **tool_result**: Tool execution results (success/error)
+- **error**: Non-fatal errors and warnings
+- **result**: Final session outcome with aggregated statistics
+
+### JSON Output Format
+```json
+{
+  "type": "message",
+  "role": "assistant",
+  "content": "Here's your code...",
+  "timestamp": "2025-12-28T12:00:00.000Z"
+}
+```
+
+## Development
+
+### Building
+
+```bash
+dotnet build
+```
+
+### Running
+
+```bash
+dotnet run
+```
+
+### Publishing
+
+```bash
+dotnet publish -c Release -r win-x64 --self-contained
+```
+
+### Running Tests
+
+```bash
+dotnet test
+```
+
+## CodeStorm.md Compliance
+
+This project follows the CodeStorm.md development framework:
+
+- **MVVM-Ready Architecture**: ViewModels for UI logic, data binding, StaticResource for resources
+- **Security Practices**: No API keys committed, input validation
+- **Testing Conventions**: Unit tests for logic, integration for APIs, naming [MethodName]_[Scenario]_[Result]
+- **PascalCase for classes/files**, camelCase for variables/methods, Allman braces, 4-space indentation
+- **Comprehensive Comments**: Files start with function list/descs, major blocks commented
+- **File Size <300 Lines**: All files split appropriately
+
+## Contributing
+
+Contributions are welcome! Please follow these guidelines:
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your changes (`git commit -m 'feat: Add some AmazingFeature'`)
+4. Push to the branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
+
+## Code of Conduct
+
+Please read and follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## Acknowledgments
+
+- **gemini-cli**: Google's Gemini CLI for AI-powered development
+- **CodeStorm.md**: Autonomous AI-Driven Development Framework
+- **WPF**: Windows Presentation Foundation for modern UI development
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for a detailed history of changes.
+
+## Support
+
+For issues, questions, or contributions, please visit our [GitHub repository](https://github.com/yourusername/gnarshredder).
+
+## Roadmap
+
+- [ ] Replace emoji icons with SVG icons
+- [ ] Add keyboard shortcuts for navigation
+- [ ] Implement message history and search
+- [ ] Add project file drag-and-drop
+- [ ] Implement collapsible navigation sections
+- [ ] Add tooltips for navigation items
+- [ ] Create favorites system for prompts
+- [ ] Add export/import chat history
+- [ ] Implement theming engine for multiple color schemes
+- [ ] Add plugin system for custom integrations

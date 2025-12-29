@@ -1,0 +1,130 @@
+<Window x:Class="GnarShredder.MainWindow"
+         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+         xmlns:local="clr-namespace:GnarShredder"
+         xmlns:views="clr-namespace:GnarShredder.Views"
+         mc:Ignorable="d"
+         Title="GnarShredder" Height="600" Width="900"
+         WindowStyle="SingleBorderWindow"
+         AllowsTransparency="False"
+         Background="Transparent"
+         Loaded="OnWindowLoaded">
+
+    <Grid Background="{StaticResource PrimaryBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0"
+                Background="{StaticResource SecondaryBrush}">
+            <StackPanel>
+                <Border Padding="20"
+                        Background="{StaticResource AccentBrush}"
+                        Margin="0,0,0,10">
+                    <TextBlock Text="{DynamicResource AppName}"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextBrush}"
+                               TextAlignment="Center" />
+                </Border>
+
+                <Button Content="💬 Chat"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Chat"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+                <Button Content="📁 Project"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Project"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+                <Button Content="⚙️ Options"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Options"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+
+                <Border Height="1"
+                        Background="{StaticResource TextDimBrush}"
+                        Opacity="0.2"
+                        Margin="20,20" />
+
+                <Button Content="📋 History"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="History"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+                <Button Content="⭐ Favorites"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Favorites"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+
+                <Border Height="1"
+                        Background="{StaticResource TextDimBrush}"
+                        Opacity="0.2"
+                        Margin="20,20" />
+
+                <Button Content="🔍 Search"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Search"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1"
+                BorderThickness="1,0,0,0"
+                BorderBrush="{StaticResource SecondaryBrush}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0"
+                        Padding="16,12"
+                        Background="{StaticResource SecondaryBrush}">
+                    <TextBlock Text="{Binding SelectedTab, Converter={StaticResource TabTitleConverter}}"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextBrush}" />
+                </Border>
+
+                <ContentControl Grid.Row="1">
+                    <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedTab}" Value="Chat">
+                                        <Setter Property="Content">
+                                                <Setter.Value>
+                                                            <views:ChatView />
+                                                        </Setter.Value>
+                                            </Setter>
+                                        </DataTrigger>
+                                    <DataTrigger Binding="{Binding SelectedTab}" Value="Project">
+                                        <Setter Property="Content">
+                                                <Setter.Value>
+                                                            <views:ProjectView />
+                                                        </Setter.Value>
+                                            </Setter>
+                                        </DataTrigger>
+                                    <DataTrigger Binding="{Binding SelectedTab}" Value="Options">
+                                        <Setter Property="Content">
+                                                <Setter.Value>
+                                                            <views:OptionsView />
+                                                        </Setter.Value>
+                                            </Setter>
+                                        </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                </ContentControl>
+            </Grid>
+        </Border>
+    </Grid>
+
+</Window>

@@ -1,0 +1,29 @@
+using System.Windows.Controls;
+using Microsoft.Win32;
+
+namespace GnarShredder.Views;
+
+public partial class OptionsView
+{
+    public OptionsView()
+    {
+        InitializeComponent();
+    }
+
+    private void OnBrowseClick(object sender, System.Windows.RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Select Project Directory"
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            var viewModel = DataContext as ViewModels.MainViewModel;
+            if (viewModel != null)
+            {
+                viewModel.CurrentPath = dialog.FolderName;
+            }
+        }
+    }
+}
