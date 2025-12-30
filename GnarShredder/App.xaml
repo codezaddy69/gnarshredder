@@ -52,6 +52,7 @@
             <vm:BoolToBrushConverter x:Key="BoolToBrushConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
             <vm:InverseBoolConverter x:Key="InverseBoolConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
             <vm:TabTitleConverter x:Key="TabTitleConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
+            <vm:RoleToBrushConverter x:Key="RoleToBrushConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
         </ResourceDictionary>
     </Application.Resources>
  </Application>

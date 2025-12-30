@@ -57,3 +57,22 @@ public class TabTitleConverter : IValueConverter
         throw new NotImplementedException();
     }
 }
+
+public class RoleToBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        return value?.ToString() switch
+        {
+            "User" => new SolidColorBrush(Color.FromRgb(0, 120, 212)), // Blue
+            "Assistant" => new SolidColorBrush(Color.FromRgb(204, 85, 0)), // Darker orange #CC5500
+            "System" => new SolidColorBrush(Color.FromRgb(255, 68, 68)), // Red for errors
+            _ => new SolidColorBrush(Color.FromRgb(45, 45, 45))
+        };
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        throw new NotImplementedException();
+    }
+}

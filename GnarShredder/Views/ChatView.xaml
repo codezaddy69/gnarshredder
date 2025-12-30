@@ -20,18 +20,42 @@
                 <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Margin="0,5"
-                                    Background="{Binding IsError, Converter={StaticResource BoolToBrushConverter}}"
-                                    CornerRadius="4"
+                                    Background="{Binding Role, Converter={StaticResource RoleToBrushConverter}}"
+                                    CornerRadius="12"
                                     Padding="12">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Role}"
                                                FontWeight="SemiBold"
                                                Style="{StaticResource BaseTextStyle}"
                                                FontSize="12" />
-                                    <TextBlock Text="{Binding Content}"
-                                               TextWrapping="Wrap"
+                                    <TextBlock TextWrapping="Wrap"
                                                Style="{StaticResource BaseTextStyle}"
-                                               Margin="0,5,0,0" />
+                                               Margin="0,5,0,0">
+                                        <Run Text="{Binding Content, Mode=OneWay}" />
+                                        <InlineUIContainer BaselineAlignment="TextBottom">
+                                            <TextBlock Text="▊" Foreground="White" Margin="2,0,0,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsStreaming}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <DataTrigger.EnterActions>
+                                                                    <BeginStoryboard>
+                                                                        <Storyboard RepeatBehavior="Forever">
+                                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                                           From="1" To="0" Duration="0:0:0.5"
+                                                                                           AutoReverse="True" />
+                                                                        </Storyboard>
+                                                                    </BeginStoryboard>
+                                                                </DataTrigger.EnterActions>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </InlineUIContainer>
+                                    </TextBlock>
                                     <TextBlock Text="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss}'}"
                                                Style="{StaticResource BaseTextStyle}"
                                                FontSize="10"
