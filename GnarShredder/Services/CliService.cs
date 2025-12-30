@@ -20,12 +20,15 @@ public class CliService
 
     public async Task<ChatMessage> ExecutePromptAsync(string prompt, string? currentDirectory = null, Action<string>? onStreamEvent = null)
     {
+        var arguments = $"\"{EscapeArg(prompt)}\" --model {_model} --output-format {_outputFormat}";
+        AppConfig.Log($"Executing CLI: {_cliPath} {arguments}");
+
         var process = new Process
         {
             StartInfo = new ProcessStartInfo
             {
                 FileName = _cliPath,
-                Arguments = $"--prompt \"{EscapeArg(prompt)}\" --model {_model} --output-format {_outputFormat}",
+                Arguments = arguments,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -38,10 +41,12 @@ public class CliService
         if (!string.IsNullOrEmpty(currentDirectory))
         {
             process.StartInfo.WorkingDirectory = currentDirectory;
+            AppConfig.Log($"Working directory: {currentDirectory}");
         }
 
         var responseBuilder = new StringBuilder();
         var hasError = false;
+        var stderrMessages = new StringBuilder();
 
         process.OutputDataReceived += (sender, args) =>
         {
@@ -50,6 +55,8 @@ public class CliService
                 return;
             }
 
+            AppConfig.Log($"CLI stdout: {args.Data}");
+
             try
             {
                 var jsonEvent = JsonSerializer.Deserialize<JsonElement>(args.Data);
@@ -57,15 +64,28 @@ public class CliService
                 if (jsonEvent.TryGetProperty("type", out var typeProperty))
                 {
                     var eventType = typeProperty.GetString();
+                    AppConfig.Log($"JSON event type: {eventType}");
 
                     switch (eventType)
                     {
                         case "message":
+                            // Check role - only show assistant messages
+                            if (jsonEvent.TryGetProperty("role", out var roleProperty))
+                            {
+                                var role = roleProperty.GetString();
+                                if (role != "assistant")
+                                {
+                                    AppConfig.Log($"Skipping message with role: {role}");
+                                    break;
+                                }
+                            }
+
                             if (jsonEvent.TryGetProperty("content", out var content))
                             {
                                 var contentText = content.GetString() ?? string.Empty;
                                 if (!string.IsNullOrEmpty(contentText))
                                 {
+                                    AppConfig.Log($"Message content: {contentText}");
                                     responseBuilder.AppendLine(contentText);
                                     onStreamEvent?.Invoke(contentText);
                                 }
@@ -88,11 +108,20 @@ public class CliService
                                 onStreamEvent?.Invoke($"[Tool: {toolName.GetString() ?? "Unknown"}]");
                             }
                             break;
+
+                        default:
+                            AppConfig.Log($"Unknown event type: {eventType}");
+                            break;
                     }
                 }
+                else
+                {
+                    AppConfig.Log($"JSON has no 'type' property: {args.Data}");
+                }
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
+                AppConfig.Log($"JSON parse error: {ex.Message}");
                 onStreamEvent?.Invoke(args.Data);
             }
         };
@@ -101,8 +130,9 @@ public class CliService
         {
             if (!string.IsNullOrEmpty(args.Data))
             {
-                hasError = true;
-                onStreamEvent?.Invoke($"[System Error: {args.Data}]");
+                // Collect stderr but don't immediately treat as error
+                // CLI tools often write informational messages to stderr
+                stderrMessages.AppendLine(args.Data);
             }
         };
 
@@ -111,10 +141,33 @@ public class CliService
         process.BeginErrorReadLine();
         await process.WaitForExitAsync();
 
+        // Only treat as error if:
+        // 1. We got an error event from the JSON stream, OR
+        // 2. Process exited with non-zero code AND we have no output
+        var exitCode = process.ExitCode;
+        var hasOutput = responseBuilder.Length > 0;
+        var stderr = stderrMessages.ToString().Trim();
+
+        AppConfig.Log($"CLI Exit Code: {exitCode}, Has Output: {hasOutput}, Has Error: {hasError}");
+        if (!string.IsNullOrEmpty(stderr))
+        {
+            AppConfig.Log($"CLI stderr: {stderr}");
+        }
+
+        if (!hasError && exitCode != 0 && !hasOutput && !string.IsNullOrEmpty(stderr))
+        {
+            // Process failed and we have no output - show stderr as error
+            hasError = true;
+            responseBuilder.AppendLine($"CLI Error: {stderr}");
+        }
+
+        var responseContent = responseBuilder.ToString().Trim();
+        AppConfig.Log($"CLI Response Length: {responseContent.Length}");
+
         return new ChatMessage
         {
             Role = hasError ? "System" : "Assistant",
-            Content = responseBuilder.ToString().Trim(),
+            Content = responseContent,
             IsError = hasError,
             Timestamp = DateTime.UtcNow
         };
@@ -122,6 +175,7 @@ public class CliService
 
     private static string EscapeArg(string arg)
     {
-        return arg.Replace("\"", "\\\"");
+        // Escape backslashes first, then quotes
+        return arg.Replace("\\", "\\\\").Replace("\"", "\\\"");
     }
 }

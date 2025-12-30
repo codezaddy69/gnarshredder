@@ -13,11 +13,39 @@ public class MainViewModel : INotifyPropertyChanged
 {
     private string _selectedTab = "Chat";
     private AppConfig _config = new AppConfig();
+    private string _inputText = string.Empty;
+    private bool _isProcessing;
 
     public ObservableCollection<ChatMessage> ChatMessages { get; } = new();
     public ObservableCollection<ProjectFile> ProjectFiles { get; } = new();
-    public string InputText { get; set; } = string.Empty;
-    public bool IsProcessing { get; set; }
+
+    public string InputText
+    {
+        get => _inputText;
+        set
+        {
+            if (_inputText != value)
+            {
+                _inputText = value;
+                OnPropertyChanged();
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+    }
+
+    public bool IsProcessing
+    {
+        get => _isProcessing;
+        set
+        {
+            if (_isProcessing != value)
+            {
+                _isProcessing = value;
+                OnPropertyChanged();
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+    }
 
     public AppConfig Config
     {
@@ -109,8 +137,6 @@ public class MainViewModel : INotifyPropertyChanged
         ChatMessages.Add(userMessage);
         InputText = string.Empty;
         IsProcessing = true;
-        OnPropertyChanged(nameof(IsProcessing));
-        OnPropertyChanged(nameof(InputText));
 
         try
         {
@@ -172,7 +198,6 @@ public class MainViewModel : INotifyPropertyChanged
         finally
         {
             IsProcessing = false;
-            OnPropertyChanged(nameof(IsProcessing));
         }
     }
 

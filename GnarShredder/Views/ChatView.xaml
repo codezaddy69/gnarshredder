@@ -12,7 +12,8 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer Grid.Row="0"
+        <ScrollViewer x:Name="ChatScrollViewer"
+                      Grid.Row="0"
                       Margin="10"
                       VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding ChatMessages}">
@@ -49,6 +50,7 @@
             </Grid.ColumnDefinitions>
 
             <TextBox Grid.Column="0"
+                     Name="InputTextBox"
                      Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
                      Padding="12,8"
                      Background="{StaticResource SecondaryBrush}"
@@ -57,7 +59,8 @@
                      VerticalContentAlignment="Center"
                      FontSize="14"
                      CaretBrush="{StaticResource TextBrush}"
-                     SelectionBrush="{StaticResource AccentBrush}">
+                     SelectionBrush="{StaticResource AccentBrush}"
+                     KeyDown="InputTextBox_KeyDown">
                 <TextBox.Resources>
                         <Style TargetType="Border">
                             <Setter Property="CornerRadius" Value="4,0,0,4" />

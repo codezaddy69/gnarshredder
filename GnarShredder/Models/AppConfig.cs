@@ -75,7 +75,7 @@ public class AppConfig : INotifyPropertyChanged
     private static readonly string LogPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gnarshredder.log");
 
     // Simple logger
-    private static void Log(string message)
+    public static void Log(string message)
     {
         try
         {
