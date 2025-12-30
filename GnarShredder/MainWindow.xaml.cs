@@ -8,16 +8,15 @@ public partial class MainWindow
 {
     private readonly MainViewModel _viewModel;
 
-    public MainWindow()
+    public MainWindow(Models.AppConfig? config = null)
     {
         InitializeComponent();
-        _viewModel = new MainViewModel();
+        _viewModel = new MainViewModel(config);
         DataContext = _viewModel;
     }
 
     private void OnWindowLoaded(object sender, RoutedEventArgs e)
     {
         GlassEffectHelper.ApplyGlassEffect(this);
-        _viewModel.CurrentPath = AppDomain.CurrentDomain.BaseDirectory;
     }
 }

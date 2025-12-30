@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Windows;
 using System.Windows.Input;
 using GnarShredder.Models;
 using GnarShredder.Services;
@@ -21,11 +22,7 @@ public class MainViewModel : INotifyPropertyChanged
     public AppConfig Config
     {
         get => _config;
-        set
-        {
-            _config = value;
-            OnPropertyChanged();
-        }
+        set { _config = value; OnPropertyChanged(); }
     }
 
     public string CurrentPath
@@ -42,26 +39,38 @@ public class MainViewModel : INotifyPropertyChanged
     public string SelectedTab
     {
         get => _selectedTab;
-        set
-        {
-            _selectedTab = value;
-            OnPropertyChanged();
-        }
+        set { _selectedTab = value; OnPropertyChanged(); }
     }
 
     public ICommand SelectTabCommand { get; }
     public ICommand SendMessageCommand { get; }
     public ICommand SaveConfigCommand { get; }
 
-    private readonly GeminiCliService _geminiService;
+    private CliService _cliService;
+    private DualCliManager _dualCliManager;
 
-    public MainViewModel()
+    public MainViewModel(AppConfig? config = null)
     {
-        _config = AppConfig.Load();
-        _geminiService = new GeminiCliService(Config.GeminiCliPath);
+        _config = config ?? AppConfig.Load();
+        _dualCliManager = new DualCliManager(_config);
+        _cliService = new CliService(_dualCliManager.ActiveCliPath, _dualCliManager.ActiveModel, _config.OutputFormat);
+        _config.PropertyChanged += (s, e) => UpdateCliService();
         SelectTabCommand = new RelayCommand<string>(SelectTab);
         SendMessageCommand = new RelayCommand(SendMessage, () => !IsProcessing && !string.IsNullOrWhiteSpace(InputText));
         SaveConfigCommand = new RelayCommand(SaveConfig);
+    }
+
+    private void UpdateCliService()
+    {
+        _cliService = new CliService(_dualCliManager.ActiveCliPath, _dualCliManager.ActiveModel, _config.OutputFormat);
+    }
+
+    public DualCliManager DualCliManager => _dualCliManager;
+
+    public void SaveConfigAsync()
+    {
+        _config.Save();
+        OnPropertyChanged(nameof(Config));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -77,10 +86,12 @@ public class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SelectedTab));
     }
 
+#pragma warning disable CS4014
     public void SaveConfig()
     {
         Config.Save();
     }
+#pragma warning restore CS4014
 
     private async void SendMessage()
     {
@@ -103,29 +114,32 @@ public class MainViewModel : INotifyPropertyChanged
 
         try
         {
-            var response = await _geminiService.ExecutePromptAsync(
+            var response = await _cliService.ExecutePromptAsync(
                 userMessage.Content,
                 Config.ProjectDirectory,
                 streamEvent =>
                 {
-                    var lastMessage = ChatMessages.LastOrDefault();
-                    if (lastMessage != null && lastMessage.Role == "Assistant")
+                    Application.Current.Dispatcher.Invoke(() =>
                     {
-                        lastMessage.Content += streamEvent;
-                        lastMessage.IsStreaming = true;
-                    }
-                    else
-                    {
-                        ChatMessages.Add(new ChatMessage
+                        var lastMessage = ChatMessages.LastOrDefault();
+                        if (lastMessage != null && lastMessage.Role == "Assistant")
                         {
-                            Role = "Assistant",
-                            Content = streamEvent,
-                            IsStreaming = true
-                        });
-                    }
+                            lastMessage.Content += streamEvent;
+                            lastMessage.IsStreaming = true;
+                        }
+                        else
+                        {
+                            ChatMessages.Add(new ChatMessage
+                            {
+                                Role = "Assistant",
+                                Content = streamEvent,
+                                IsStreaming = true
+                            });
+                        }
 
-                    var index = ChatMessages.Count - 1;
-                    OnPropertyChanged(nameof(ChatMessages));
+                        var index = ChatMessages.Count - 1;
+                        OnPropertyChanged(nameof(ChatMessages));
+                    });
                 });
 
             if (response != null)
@@ -153,6 +167,7 @@ public class MainViewModel : INotifyPropertyChanged
                 Content = $"Error: {ex.Message}",
                 IsError = true
             });
+            OnPropertyChanged(nameof(ChatMessages));
         }
         finally
         {

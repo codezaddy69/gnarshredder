@@ -1,6 +1,6 @@
 # GnarShredder
 
-A modern WPF UI for gemini-cli with black glass aesthetics, built on .NET 10.
+A modern WPF UI for dual-CLI (Gemini + OpenCode) with black glass aesthetics, built on .NET 10.
 
 ![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
 ![Framework](https://img.shields.io/badge/.NET-10.0-purple.svg)
@@ -8,7 +8,7 @@ A modern WPF UI for gemini-cli with black glass aesthetics, built on .NET 10.
 
 ## Overview
 
-GnarShredder provides a polished graphical interface for Google's gemini-cli, featuring a modern black glass aesthetic with icon-based navigation. It enables seamless interaction with AI-powered development assistance through a rich chat interface, project file browsing, and comprehensive configuration options.
+GnarShredder provides a polished graphical interface for Google's gemini-cli and OpenCode CLI, featuring a modern black glass aesthetic with icon-based navigation. It enables seamless interaction with AI-powered development assistance through a rich chat interface, project file browsing, and comprehensive configuration options for both tools.
 
 ## Features
 
@@ -31,6 +31,7 @@ GnarShredder provides a polished graphical interface for Google's gemini-cli, fe
 - **Type Categories**: Code, Markdown, Image, Config, and Other files
 
 ### Options Panel
+- **Dual-CLI Settings**: Separate tabs for Gemini and OpenCode configurations
 - **Model Selection**: Choose from gemini-2.5-flash, gemini-2.5-pro, gemini-3.0-flash, gemini-3.0-flash-exp
 - **Project Directory**: Browse and select project folders
 - **Output Format**: Configure stream-json (recommended), text, or JSON output
@@ -49,6 +50,10 @@ GnarShredder provides a polished graphical interface for Google's gemini-cli, fe
 - gemini-cli installed globally
   ```bash
   npm install -g @google/gemini-cli
+  ```
+- opencode-cli installed (optional, auto-detected)
+  ```bash
+  npm install -g @opencode/cli
   ```
 - Windows 10/11 with DWM composition enabled
 
@@ -82,6 +87,10 @@ GnarShredder provides a polished graphical interface for Google's gemini-cli, fe
   - Parses JSON events: `init`, `message`, `tool_use`, `tool_result`, `error`, `result`
   - Real-time streaming with callback support
   - Error handling and timeout management
+- **DualCliManager**: Runtime CLI switching and path management
+  - Active CLI state management
+  - Path validation and auto-detection
+  - Context switching between Gemini and OpenCode
 
 #### Helpers
 - **GlassEffectHelper**: Windows DWM glass effect implementation
@@ -115,27 +124,41 @@ GnarShredder provides a polished graphical interface for Google's gemini-cli, fe
 
 ### Configuration
 
-1. **Open GnarShredder**: Launch the application (configuration auto-loads from saved settings)
+1. **Open GnarShredder**: Launch application (configuration auto-loads from saved settings)
 2. **Navigate to Options**: Click on ⚙️ Options button in sidebar
-3. **Select gemini-cli Executable**: Use file picker to locate gemini-cli.exe
-   - Auto-detects from npm installation directories
-   - Falls back to "gemini" command if not found
-   - Saves path to configuration file for future use
-4. **Select Model**: Choose your preferred Gemini model from the dropdown
-   - gemini-2.5-flash (default, fastest)
-   - gemini-2.5-pro (most capable)
-   - gemini-3.0-flash (newest model)
-   - gemini-3.0-flash-exp (experimental)
-5. **Set Project Directory**: Click Browse to select your project folder
-6. **Configure Output**: Select stream-json for real-time updates
-7. **Enable Auto-Approve**: Check to automatically approve tool executions
-8. **Save Automatically**: All options save automatically when changed
+3. **Configure Gemini CLI**: Select Gemini tab
+    - Auto-detects gemini-cli from npm directories (%LOCALAPPDATA%\npm\ and %APPDATA%\npm)
+    - Use Browse to manually select executable
+    - Falls back to "npx @google/gemini-cli" if not found
+4. **Configure OpenCode CLI**: Select OpenCode tab
+    - Auto-detects opencode-cli from Program Files or PATH
+    - Use Browse to manually select executable
+    - Falls back to "npx @opencode/cli" if not found
+5. **Select Model**: Choose your preferred Gemini model from the dropdown
+    - gemini-2.5-flash (default, fastest)
+    - gemini-2.5-pro (most capable)
+    - gemini-3.0-flash (newest model)
+    - gemini-3.0-flash-exp (experimental)
+6. **Set Project Directory**: Click Browse to select your project folder
+7. **Configure Output**: Select stream-json for real-time updates
+    - Text output: Plain text responses (non-streaming)
+    - JSON output: Full JSON response with metadata
+8. **Enable Auto-Approve**: Check to automatically approve tool executions
+9. **Save Automatically**: All options save automatically when changed
 
 **Configuration File**:
 - Location: `%LOCALAPPDATA%\GnarShredder\gnarshredder-config.json`
-- Auto-saves on every change
+- Auto-saves on every property change
 - Auto-loads on application start
 - Manual save button also available in Options panel
+- JSON format for easy editing and backup
+
+**gemini-cli Documentation Reference**:
+- Headless mode: `gemini --prompt "your query"` or `gemini -p "your query"`
+- Streaming output: `gemini --prompt "query" --output-format stream-json`
+- Model selection: `gemini --prompt "query" -m gemini-3.0-flash`
+- Working directory: `gemini --prompt "query" --include-directories src,docs`
+- Full documentation: https://geminicli.com/docs/cli/headless/
 
 ### Chatting with gemini-cli
 
@@ -194,9 +217,12 @@ dotnet run
 
 ### Publishing
 
+For portable one-install deployment:
 ```bash
-dotnet publish -c Release -r win-x64 --self-contained
+dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
+
+This creates a single .exe file with all dependencies, portable config in installation directory.
 
 ### Running Tests
 

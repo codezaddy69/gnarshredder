@@ -47,4 +47,24 @@ public partial class OptionsView
             }
         }
     }
+
+    private void OnOpencodeCliBrowseClick(object sender, System.Windows.RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select opencode-cli Executable",
+            Filter = "Executable Files (*.exe)|*.exe|All Files (*.*)|*.*",
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            var viewModel = DataContext as ViewModels.MainViewModel;
+            if (viewModel != null)
+            {
+                viewModel.Config.OpencodeCliPath = dialog.FileName;
+                viewModel.SaveConfig();
+            }
+        }
+    }
 }

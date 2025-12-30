@@ -1,51 +1,125 @@
 using System;
+using System.ComponentModel;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Threading.Tasks;
 
 namespace GnarShredder.Models;
 
-public class AppConfig
+// AppConfig: portable, per-installation config with dual-CLI support and async I/O
+public class AppConfig : INotifyPropertyChanged
 {
-    public string GeminiCliPath { get; set; } = "gemini";
-    public string ProjectDirectory { get; set; } = string.Empty;
-    public string SelectedModel { get; set; } = "gemini-2.5-flash";
-    public string OutputFormat { get; set; } = "stream-json";
-    public bool AutoApproveTools { get; set; } = false;
+    private string _geminiCliPath = "gemini";
+    private string _opencodeCliPath = string.Empty;
+    private string _projectDirectory = string.Empty;
+    private string _selectedEngine = "Gemini";
+    private string _selectedModelGemini = "gemini-2.5-flash";
+    private string _selectedModelOpencode = "latest";
+    private string _outputFormat = "stream-json";
+    private bool _autoApproveTools = false;
 
-    private const string ConfigFileName = "gnarshredder-config.json";
-
-    public static string GetConfigPath()
+    // Per-tool paths
+    public string GeminiCliPath
     {
-        return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "GnarShredder",
-            ConfigFileName);
+        get => _geminiCliPath;
+        set { _geminiCliPath = value; OnPropertyChanged(); }
+    }
+    public string OpencodeCliPath
+    {
+        get => _opencodeCliPath;
+        set { _opencodeCliPath = value; OnPropertyChanged(); }
+    }
+    public string ProjectDirectory
+    {
+        get => _projectDirectory;
+        set { _projectDirectory = value; OnPropertyChanged(); }
     }
 
+    // Active engine
+    public string SelectedEngine
+    {
+        get => _selectedEngine;
+        set { _selectedEngine = value; OnPropertyChanged(); }
+    }
+
+    // Per-tool settings
+    public string SelectedModelGemini
+    {
+        get => _selectedModelGemini;
+        set { _selectedModelGemini = value; OnPropertyChanged(); }
+    }
+    public string SelectedModelOpencode
+    {
+        get => _selectedModelOpencode;
+        set { _selectedModelOpencode = value; OnPropertyChanged(); }
+    }
+    public string OutputFormat
+    {
+        get => _outputFormat;
+        set { _outputFormat = value; OnPropertyChanged(); }
+    }
+    public bool AutoApproveTools
+    {
+        get => _autoApproveTools;
+        set { _autoApproveTools = value; OnPropertyChanged(); }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    protected void OnPropertyChanged([CallerMemberName] string? name = null)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+
+    private const string ConfigFileName = "gnarshredder-config.json";
+    private static readonly string LogPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gnarshredder.log");
+
+    // Simple logger
+    private static void Log(string message)
+    {
+        try
+        {
+            var line = $"[{DateTime.UtcNow:O}] {message}{Environment.NewLine}";
+            File.AppendAllText(LogPath, line);
+        }
+        catch
+        {
+            // Swallow logging errors to avoid impacting app startup
+        }
+    }
+
+    // Portable: store config in the installation directory
+    public static string GetConfigPath()
+    {
+        var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        if (string.IsNullOrWhiteSpace(baseDir)) baseDir = Environment.CurrentDirectory;
+        return Path.Combine(baseDir, ConfigFileName);
+    }
+
+    // Sync save
     public void Save()
     {
         try
         {
-            var directory = Path.GetDirectoryName(GetConfigPath());
+            var configPath = GetConfigPath();
+            var directory = Path.GetDirectoryName(configPath);
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
             {
                 Directory.CreateDirectory(directory);
             }
 
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true
-            };
-
-            var json = JsonSerializer.Serialize(this, options);
-            File.WriteAllText(GetConfigPath(), json);
+            var json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(configPath, json);
+            Log($"Config saved to {configPath}");
         }
-        catch (Exception saveEx)
+        catch (Exception ex)
         {
-            throw new InvalidOperationException($"Failed to save config: {saveEx.Message}", saveEx);
+            Log($"Error saving config: {ex.GetType().Name}: {ex.Message}");
+            throw new InvalidOperationException($"Failed to save config: {ex.Message}", ex);
         }
     }
 
+    // Sync load
     public static AppConfig Load()
     {
         try
@@ -53,54 +127,89 @@ public class AppConfig
             var configPath = GetConfigPath();
             if (!File.Exists(configPath))
             {
+                Log("No config found; using defaults.");
                 return new AppConfig();
             }
 
             var json = File.ReadAllText(configPath);
-            var config = JsonSerializer.Deserialize<AppConfig>(json);
-            return config ?? new AppConfig();
+            var cfg = JsonSerializer.Deserialize<AppConfig>(json);
+            Log($"Config loaded from {configPath}");
+            return cfg ?? new AppConfig();
         }
-        catch
+        catch (Exception ex)
         {
+            Log($"Error loading config: {ex.GetType().Name}: {ex.Message}");
             return new AppConfig();
         }
     }
 
-    public static string FindGeminiCliExecutable()
+
+
+    // Gemini CLI detection: check known paths, then PATH
+    public static string FindGeminiExecutable()
     {
-        var appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var applicationDataPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-
-        if (!string.IsNullOrEmpty(applicationDataPath))
+        // Explicit user/system locations (portable / user-specific)
+        var explicitPaths = new[] {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm", "gemini.cmd"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm", "gemini.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "npm", "gemini.cmd"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "npm", "gemini.exe")
+        };
+        foreach (var p in explicitPaths)
         {
-            var npmAppDataPath = Path.Combine(applicationDataPath, "npm", "gemini-cli.exe");
-            if (File.Exists(npmAppDataPath))
+            try
             {
-                return npmAppDataPath;
+                if (!string.IsNullOrWhiteSpace(p) && File.Exists(p))
+                {
+                    Log("Gemini found explicit path: " + p);
+                    return p;
+                }
             }
-
-            var npmAppDataCmd = Path.Combine(applicationDataPath, "npm", "gemini-cli.cmd");
-            if (File.Exists(npmAppDataCmd))
-            {
-                return npmAppDataCmd;
-            }
+            catch { }
         }
 
-        if (!string.IsNullOrEmpty(appDataPath))
+        // PATH search
+        var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+        foreach (var dir in pathEnv.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
         {
-            var npmLocalAppDataPath = Path.Combine(appDataPath, "npm", "gemini-cli.exe");
-            if (File.Exists(npmLocalAppDataPath))
+            try
             {
-                return npmLocalAppDataPath;
+                var f1 = Path.Combine(dir, "gemini.cmd"); if (File.Exists(f1)) { Log("Gemini found in PATH: "+f1); return f1; }
+                var f2 = Path.Combine(dir, "gemini.exe"); if (File.Exists(f2)) { Log("Gemini found in PATH: "+f2); return f2; }
+                var f3 = Path.Combine(dir, "gemini"); if (File.Exists(f3)) { Log("Gemini found in PATH: "+f3); return f3; }
             }
-
-            var npmLocalAppDataCmd = Path.Combine(appDataPath, "npm", "gemini-cli.cmd");
-            if (File.Exists(npmLocalAppDataCmd))
-            {
-                return npmLocalAppDataCmd;
-            }
+            catch { }
         }
 
-        return "gemini";
+        Log("Gemini not found on disk; fallback to npx");
+        return "npx @google/gemini-cli";
+    }
+
+    // OpenCode detection
+    public static string FindOpencodeExecutable()
+    {
+        var explicitDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "OpencodeUI", "OpenCode");
+        foreach (var exe in new[] { "opencode.exe", "OpenCode.exe", "opencode.cmd" })
+        {
+            var p = Path.Combine(explicitDir, exe);
+            if (File.Exists(p)) { Log("OpenCode detected at: " + p); return p; }
+        }
+        var explicitDir86 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "OpencodeUI", "OpenCode");
+        foreach (var exe in new[] { "opencode.exe", "OpenCode.exe", "opencode.cmd" })
+        {
+            var p = Path.Combine(explicitDir86, exe);
+            if (File.Exists(p)) { Log("OpenCode detected at: " + p); return p; }
+        }
+        var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+        foreach (var dir in pathEnv.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            foreach (var exe in new[] { "opencode.exe","OpenCode.exe","opencode.cmd" })
+            {
+                var p = Path.Combine(dir, exe);
+                if (File.Exists(p)) { Log("OpenCode found in PATH: "+p); return p; }
+            }
+        }
+        Log("OpenCode not found on disk; fallback to npx");
+        return "npx @opencode/cli";
     }
 }

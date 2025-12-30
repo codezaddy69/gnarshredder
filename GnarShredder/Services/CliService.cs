@@ -5,13 +5,17 @@ using GnarShredder.Models;
 
 namespace GnarShredder.Services;
 
-public class GeminiCliService
+public class CliService
 {
-    private readonly string _geminiCliPath;
+    private readonly string _cliPath;
+    private readonly string _model;
+    private readonly string _outputFormat;
 
-    public GeminiCliService(string cliPath = "gemini")
+    public CliService(string cliPath, string model, string outputFormat)
     {
-        _geminiCliPath = cliPath ?? "gemini";
+        _cliPath = cliPath ?? "gemini";
+        _model = model ?? "gemini-2.5-flash";
+        _outputFormat = outputFormat ?? "stream-json";
     }
 
     public async Task<ChatMessage> ExecutePromptAsync(string prompt, string? currentDirectory = null, Action<string>? onStreamEvent = null)
@@ -20,8 +24,8 @@ public class GeminiCliService
         {
             StartInfo = new ProcessStartInfo
             {
-                FileName = _geminiCliPath,
-                Arguments = $"--prompt \"{EscapeArg(prompt)}\" --output-format stream-json",
+                FileName = _cliPath,
+                Arguments = $"--prompt \"{EscapeArg(prompt)}\" --model {_model} --output-format {_outputFormat}",
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
