@@ -19,28 +19,16 @@
                         FontWeight="SemiBold"
                         Margin="0,0,0,10" />
 
-            <ComboBox Margin="0,0,0,20"
+            <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                      Margin="0,0,0,20"
                       SelectedValue="{Binding Config.SelectedEngine}"
-                      SelectedValuePath="Content"
-                      Background="{StaticResource SecondaryBrush}"
-                      Foreground="{StaticResource TextBrush}"
-                      BorderThickness="0">
-                <ComboBox.Resources>
-                    <Style TargetType="Border">
-                        <Setter Property="CornerRadius" Value="4" />
-                    </Style>
-                    <Style TargetType="ComboBoxItem">
-                        <Setter Property="Background" Value="{StaticResource SecondaryBrush}" />
-                        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-                        <Setter Property="BorderThickness" Value="0" />
-                    </Style>
-                </ComboBox.Resources>
+                      SelectedValuePath="Content">
                 <ComboBoxItem Content="Gemini" />
                 <ComboBoxItem Content="OpenCode" />
             </ComboBox>
 
             <TabControl Background="Transparent" BorderThickness="0">
-                <TabItem Header="Gemini CLI" Foreground="{StaticResource TextBrush}">
+                <TabItem Header="Gemini CLI" Style="{StaticResource DarkTabItemStyle}">
                     <StackPanel Margin="10">
 
             <TextBlock Text="gemini-cli Executable"
@@ -87,22 +75,10 @@
                        FontWeight="SemiBold"
                        Margin="0,0,0,10" />
 
-            <ComboBox Margin="0,0,0,20"
+            <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                       Margin="0,0,0,20"
                        SelectedValue="{Binding Config.SelectedModelGemini}"
-                       SelectedValuePath="Content"
-                       Background="{StaticResource SecondaryBrush}"
-                       Foreground="{StaticResource TextBrush}"
-                       BorderThickness="0">
-                <ComboBox.Resources>
-                        <Style TargetType="Border">
-                            <Setter Property="CornerRadius" Value="4" />
-                        </Style>
-                        <Style TargetType="ComboBoxItem">
-                            <Setter Property="Background" Value="{StaticResource SecondaryBrush}" />
-                            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-                            <Setter Property="BorderThickness" Value="0" />
-                        </Style>
-                    </ComboBox.Resources>
+                       SelectedValuePath="Content">
                 <ComboBoxItem Content="gemini-2.5-flash" />
                 <ComboBoxItem Content="gemini-2.5-pro" />
                 <ComboBoxItem Content="gemini-3.0-flash" />
@@ -171,20 +147,13 @@
                        FontWeight="SemiBold"
                        Margin="0,0,0,10" />
 
-            <ComboBox Margin="0,0,0,20"
+            <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                      Margin="0,0,0,20"
                       SelectedValue="{Binding Config.OutputFormat}"
-                      SelectedValuePath="Tag"
-                      Background="{StaticResource SecondaryBrush}"
-                      Foreground="{StaticResource TextBrush}"
-                      BorderThickness="0">
-                <ComboBox.Resources>
-                        <Style TargetType="Border">
-                            <Setter Property="CornerRadius" Value="4" />
-                        </Style>
-                    </ComboBox.Resources>
-                <ComboBoxItem Content="Stream JSON (Recommended)" Foreground="{StaticResource TextBrush}" Tag="stream-json" />
-                <ComboBoxItem Content="Text" Foreground="{StaticResource TextBrush}" Tag="text" />
-                <ComboBoxItem Content="JSON" Foreground="{StaticResource TextBrush}" Tag="json" />
+                      SelectedValuePath="Tag">
+                <ComboBoxItem Content="Stream JSON (Recommended)" Tag="stream-json" />
+                <ComboBoxItem Content="Text" Tag="text" />
+                <ComboBoxItem Content="JSON" Tag="json" />
             </ComboBox>
 
             <CheckBox Content="Auto-approve tool executions"
@@ -195,7 +164,7 @@
                 </StackPanel>
                 </TabItem>
 
-                <TabItem Header="OpenCode CLI" Foreground="{StaticResource TextBrush}">
+                <TabItem Header="OpenCode CLI" Style="{StaticResource DarkTabItemStyle}">
                     <StackPanel Margin="10">
                         <TextBlock Text="opencode-cli Executable"
                                     Style="{StaticResource BaseTextStyle}"
@@ -241,19 +210,12 @@
                                     FontWeight="SemiBold"
                                     Margin="0,0,0,10" />
 
-                        <ComboBox Margin="0,0,0,20"
+                        <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                                   Margin="0,0,0,20"
                                    SelectedValue="{Binding Config.SelectedModelOpencode}"
-                                   SelectedValuePath="Content"
-                                   Background="{StaticResource SecondaryBrush}"
-                                   Foreground="{StaticResource TextBrush}"
-                                   BorderThickness="0">
-                            <ComboBox.Resources>
-                                <Style TargetType="Border">
-                                    <Setter Property="CornerRadius" Value="4" />
-                                </Style>
-                            </ComboBox.Resources>
-                            <ComboBoxItem Content="latest" Foreground="{StaticResource TextBrush}" />
-                            <ComboBoxItem Content="v1.0" Foreground="{StaticResource TextBrush}" />
+                                   SelectedValuePath="Content">
+                            <ComboBoxItem Content="latest" />
+                            <ComboBoxItem Content="v1.0" />
                         </ComboBox>
 
                         <Border Margin="0,0,0,20"
