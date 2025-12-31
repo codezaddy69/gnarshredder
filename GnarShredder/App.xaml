@@ -53,6 +53,9 @@
             <vm:InverseBoolConverter x:Key="InverseBoolConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
             <vm:TabTitleConverter x:Key="TabTitleConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
             <vm:RoleToBrushConverter x:Key="RoleToBrushConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
+            <vm:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
+            <vm:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
+            <vm:StringToVisibilityConverter x:Key="StringToVisibilityConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
 
             <Style x:Key="DarkComboBoxStyle" TargetType="ComboBox">
                 <Setter Property="Background" Value="{StaticResource SecondaryBrush}" />

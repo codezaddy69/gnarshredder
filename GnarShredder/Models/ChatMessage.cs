@@ -42,6 +42,12 @@ public class ChatMessage : INotifyPropertyChanged
 
     public bool IsError { get; set; }
 
+    // Metadata properties for status bar display
+    public string? SessionId { get; set; }
+    public string? MessageId { get; set; }
+    public int? TokenCount { get; set; }
+    public double? Cost { get; set; }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? propertyName = null)

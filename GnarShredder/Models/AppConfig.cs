@@ -15,9 +15,10 @@ public class AppConfig : INotifyPropertyChanged
     private string _projectDirectory = string.Empty;
     private string _selectedEngine = "Gemini";
     private string _selectedModelGemini = "gemini-2.5-flash";
-    private string _selectedModelOpencode = "latest";
+    private string _selectedModelOpencode = "opencode/big-pickle";
     private string _outputFormat = "stream-json";
     private bool _autoApproveTools = false;
+    private double _temperature = 0.7;
 
     // Per-tool paths
     public string GeminiCliPath
@@ -63,6 +64,11 @@ public class AppConfig : INotifyPropertyChanged
     {
         get => _autoApproveTools;
         set { _autoApproveTools = value; OnPropertyChanged(); }
+    }
+    public double Temperature
+    {
+        get => _temperature;
+        set { _temperature = value; OnPropertyChanged(); }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\users\\rogue\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj": {}
+    "C:\\Users\\rogue\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj": {}
   },
   "projects": {
-    "C:\\users\\rogue\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj": {
+    "C:\\Users\\rogue\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\users\\rogue\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj",
+        "projectUniqueName": "C:\\Users\\rogue\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj",
         "projectName": "GnarShredder",
-        "projectPath": "C:\\users\\rogue\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj",
+        "projectPath": "C:\\Users\\rogue\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj",
         "packagesPath": "C:\\Users\\rogue\\.nuget\\packages\\",
-        "outputPath": "C:\\users\\rogue\\code\\gnarshredder\\gnarshredder\\obj\\",
+        "outputPath": "C:\\Users\\rogue\\code\\gnarshredder\\gnarshredder\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

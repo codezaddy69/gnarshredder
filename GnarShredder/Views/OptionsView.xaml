@@ -210,12 +210,30 @@
                                     FontWeight="SemiBold"
                                     Margin="0,0,0,10" />
 
+                        <TextBlock Text="OpenCode free models + Groq (if API key configured)"
+                                    Style="{StaticResource BaseTextStyle}"
+                                    FontSize="11"
+                                    Foreground="{StaticResource TextDimBrush}"
+                                    Margin="0,0,0,10" />
+
                         <ComboBox Style="{StaticResource DarkComboBoxStyle}"
                                    Margin="0,0,0,20"
                                    SelectedValue="{Binding Config.SelectedModelOpencode}"
                                    SelectedValuePath="Content">
-                            <ComboBoxItem Content="latest" />
-                            <ComboBoxItem Content="v1.0" />
+                            <!-- OpenCode Free Models -->
+                            <ComboBoxItem Content="opencode/big-pickle" />
+                            <ComboBoxItem Content="opencode/gpt-5-nano" />
+                            <ComboBoxItem Content="opencode/grok-code" />
+
+                            <!-- Groq Models (if user has API key) -->
+                            <ComboBoxItem Content="groq/llama-3.3-70b-versatile" />
+                            <ComboBoxItem Content="groq/llama-3.1-8b-instant" />
+                            <ComboBoxItem Content="groq/mixtral-8x7b-32768" />
+
+                            <!-- Claude Models (if user has API key) -->
+                            <ComboBoxItem Content="anthropic/claude-3-5-sonnet" />
+                            <ComboBoxItem Content="anthropic/claude-3-5-haiku" />
+                            <ComboBoxItem Content="anthropic/claude-3-opus" />
                         </ComboBox>
 
                         <Border Margin="0,0,0,20"

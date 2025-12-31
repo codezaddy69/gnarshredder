@@ -92,17 +92,31 @@
                     </TextBox.Resources>
             </TextBox>
 
-            <Button Grid.Column="1"
-                    Content="Send"
-                    Command="{Binding SendMessageCommand}"
-                    Style="{StaticResource GlassButtonStyle}"
-                    IsEnabled="{Binding IsProcessing, Converter={StaticResource InverseBoolConverter}}">
-                <Button.Resources>
+            <Grid Grid.Column="1">
+                <!-- Send Button - visible when NOT processing -->
+                <Button Content="Send"
+                        Command="{Binding SendMessageCommand}"
+                        Style="{StaticResource GlassButtonStyle}"
+                        Visibility="{Binding IsProcessing, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                    <Button.Resources>
                         <Style TargetType="Border">
                             <Setter Property="CornerRadius" Value="0,4,4,0" />
                         </Style>
                     </Button.Resources>
-            </Button>
+                </Button>
+
+                <!-- Cancel Button - visible when processing -->
+                <Button Content="Cancel"
+                        Command="{Binding CancelCommand}"
+                        Style="{StaticResource GlassButtonStyle}"
+                        Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="0,4,4,0" />
+                        </Style>
+                    </Button.Resources>
+                </Button>
+            </Grid>
         </Grid>
     </Grid>
 
