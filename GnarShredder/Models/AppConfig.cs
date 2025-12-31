@@ -20,6 +20,14 @@ public class AppConfig : INotifyPropertyChanged
     private bool _autoApproveTools = false;
     private double _temperature = 0.7;
 
+    // Chat customization settings
+    private string _chatFontFamily = "Segoe UI";
+    private int _chatFontSize = 14;
+    private string _userBubbleColor = "#0078D4";
+    private string _aiBubbleColor = "#CC5500";
+    private string _chatBackgroundColor = "#1E1E1E";
+    private bool _showTimestamps = true;
+
     // Per-tool paths
     public string GeminiCliPath
     {
@@ -69,6 +77,38 @@ public class AppConfig : INotifyPropertyChanged
     {
         get => _temperature;
         set { _temperature = value; OnPropertyChanged(); }
+    }
+
+    // Chat customization properties
+    public string ChatFontFamily
+    {
+        get => _chatFontFamily;
+        set { _chatFontFamily = value; OnPropertyChanged(); }
+    }
+    public int ChatFontSize
+    {
+        get => _chatFontSize;
+        set { _chatFontSize = value; OnPropertyChanged(); }
+    }
+    public string UserBubbleColor
+    {
+        get => _userBubbleColor;
+        set { _userBubbleColor = value; OnPropertyChanged(); }
+    }
+    public string AiBubbleColor
+    {
+        get => _aiBubbleColor;
+        set { _aiBubbleColor = value; OnPropertyChanged(); }
+    }
+    public string ChatBackgroundColor
+    {
+        get => _chatBackgroundColor;
+        set { _chatBackgroundColor = value; OnPropertyChanged(); }
+    }
+    public bool ShowTimestamps
+    {
+        get => _showTimestamps;
+        set { _showTimestamps = value; OnPropertyChanged(); }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

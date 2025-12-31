@@ -61,13 +61,7 @@
                 <Button Grid.Column="1"
                         Content="📂 Browse"
                         Click="OnGeminiCliBrowseClick"
-                        Style="{StaticResource GlassButtonStyle}">
-                    <Button.Resources>
-                            <Style TargetType="Border">
-                                <Setter Property="CornerRadius" Value="0,4,4,0" />
-                            </Style>
-                        </Button.Resources>
-                </Button>
+                        Style="{StaticResource GlassButtonStyle}" />
             </Grid>
 
             <TextBlock Text="Model Selection"
@@ -115,13 +109,7 @@
                 <Button Grid.Column="1"
                         Content="📂 Browse"
                         Click="OnBrowseClick"
-                        Style="{StaticResource GlassButtonStyle}">
-                    <Button.Resources>
-                            <Style TargetType="Border">
-                                <Setter Property="CornerRadius" Value="0,4,4,0" />
-                            </Style>
-                        </Button.Resources>
-                </Button>
+                        Style="{StaticResource GlassButtonStyle}" />
             </Grid>
 
             <Border Margin="0,0,0,20"
@@ -133,12 +121,12 @@
                                Style="{StaticResource BaseTextStyle}"
                                Foreground="{StaticResource TextDimBrush}"
                                FontSize="11" />
-                    <TextBlock Text="{Binding Config.GeminiCliPath}"
-                               Style="{StaticResource BaseTextStyle}"
-                               Foreground="{StaticResource AccentBrush}"
-                               TextWrapping="Wrap"
-                               FontSize="12"
-                               Margin="0,2,0,0" />
+                      <TextBlock Text="{Binding Config.GeminiCliPath}"
+                                 Style="{StaticResource BaseTextStyle}"
+                                 Foreground="{StaticResource AccentBrush}"
+                                 TextWrapping="Wrap"
+                                 FontSize="12"
+                                 Margin="0,2,0,0" />
                 </StackPanel>
             </Border>
 
@@ -196,13 +184,7 @@
                             <Button Grid.Column="1"
                                     Content="📂 Browse"
                                     Click="OnOpencodeCliBrowseClick"
-                                    Style="{StaticResource GlassButtonStyle}">
-                                <Button.Resources>
-                                    <Style TargetType="Border">
-                                        <Setter Property="CornerRadius" Value="0,4,4,0" />
-                                    </Style>
-                                </Button.Resources>
-                            </Button>
+                                    Style="{StaticResource GlassButtonStyle}" />
                         </Grid>
 
                         <TextBlock Text="Model Selection"
@@ -245,15 +227,142 @@
                                             Style="{StaticResource BaseTextStyle}"
                                             Foreground="{StaticResource TextDimBrush}"
                                             FontSize="11" />
-                                <TextBlock Text="{Binding Config.OpencodeCliPath}"
-                                            Style="{StaticResource BaseTextStyle}"
-                                            Foreground="{StaticResource AccentBrush}"
-                                            TextWrapping="Wrap"
-                                            FontSize="12"
-                                            Margin="0,2,0,0" />
+                                  <TextBlock Text="{Binding Config.OpencodeCliPath}"
+                                             Style="{StaticResource BaseTextStyle}"
+                                             Foreground="{StaticResource AccentBrush}"
+                                             TextWrapping="Wrap"
+                                             FontSize="12"
+                                             Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
+                </TabItem>
+
+                <TabItem Header="Chat Appearance" Style="{StaticResource DarkTabItemStyle}">
+                    <ScrollViewer>
+                        <StackPanel Margin="10">
+                            <TextBlock Text="Chat Font"
+                                       Style="{StaticResource BaseTextStyle}"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,10" />
+
+                            <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                                      Margin="0,0,0,20"
+                                      SelectedValue="{Binding Config.ChatFontFamily, UpdateSourceTrigger=PropertyChanged}"
+                                      SelectedValuePath="Content">
+                                <ComboBoxItem Content="Segoe UI" />
+                                <ComboBoxItem Content="Arial" />
+                                <ComboBoxItem Content="Calibri" />
+                                <ComboBoxItem Content="Consolas" />
+                                <ComboBoxItem Content="Courier New" />
+                                <ComboBoxItem Content="Georgia" />
+                                <ComboBoxItem Content="Tahoma" />
+                                <ComboBoxItem Content="Times New Roman" />
+                                <ComboBoxItem Content="Verdana" />
+                            </ComboBox>
+
+                            <TextBlock Text="Font Size"
+                                       Style="{StaticResource BaseTextStyle}"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,10" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                                <Slider Width="200"
+                                        Minimum="7"
+                                        Maximum="36"
+                                        Value="{Binding Config.ChatFontSize, UpdateSourceTrigger=PropertyChanged}"
+                                        TickFrequency="1"
+                                        IsSnapToTickEnabled="True"
+                                        VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Config.ChatFontSize}"
+                                           Style="{StaticResource BaseTextStyle}"
+                                           FontSize="14"
+                                           Margin="15,0,0,0"
+                                           VerticalAlignment="Center"
+                                           MinWidth="30" />
+                            </StackPanel>
+
+                            <TextBlock Text="User Bubble Color"
+                                       Style="{StaticResource BaseTextStyle}"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,10" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                                <TextBox Text="{Binding Config.UserBubbleColor, UpdateSourceTrigger=PropertyChanged}"
+                                         Width="100"
+                                         Padding="8"
+                                         Background="{StaticResource SecondaryBrush}"
+                                         Foreground="{StaticResource TextBrush}"
+                                         BorderThickness="1"
+                                         BorderBrush="{StaticResource TextDimBrush}"
+                                         CaretBrush="{StaticResource TextBrush}" />
+                                <Border Width="40"
+                                        Height="30"
+                                        Background="{Binding Config.UserBubbleColor}"
+                                        CornerRadius="4"
+                                        BorderThickness="1"
+                                        BorderBrush="{StaticResource TextDimBrush}"
+                                        Margin="10,0,0,0" />
+                            </StackPanel>
+
+                            <TextBlock Text="AI Bubble Color"
+                                       Style="{StaticResource BaseTextStyle}"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,10" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                                <TextBox Text="{Binding Config.AiBubbleColor, UpdateSourceTrigger=PropertyChanged}"
+                                         Width="100"
+                                         Padding="8"
+                                         Background="{StaticResource SecondaryBrush}"
+                                         Foreground="{StaticResource TextBrush}"
+                                         BorderThickness="1"
+                                         BorderBrush="{StaticResource TextDimBrush}"
+                                         CaretBrush="{StaticResource TextBrush}" />
+                                <Border Width="40"
+                                        Height="30"
+                                        Background="{Binding Config.AiBubbleColor}"
+                                        CornerRadius="4"
+                                        BorderThickness="1"
+                                        BorderBrush="{StaticResource TextDimBrush}"
+                                        Margin="10,0,0,0" />
+                            </StackPanel>
+
+                            <TextBlock Text="Chat Background Color"
+                                       Style="{StaticResource BaseTextStyle}"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,10" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                                <TextBox Text="{Binding Config.ChatBackgroundColor, UpdateSourceTrigger=PropertyChanged}"
+                                         Width="100"
+                                         Padding="8"
+                                         Background="{StaticResource SecondaryBrush}"
+                                         Foreground="{StaticResource TextBrush}"
+                                         BorderThickness="1"
+                                         BorderBrush="{StaticResource TextDimBrush}"
+                                         CaretBrush="{StaticResource TextBrush}" />
+                                <Border Width="40"
+                                        Height="30"
+                                        Background="{Binding Config.ChatBackgroundColor}"
+                                        CornerRadius="4"
+                                        BorderThickness="1"
+                                        BorderBrush="{StaticResource TextDimBrush}"
+                                        Margin="10,0,0,0" />
+                            </StackPanel>
+
+                            <TextBlock Text="Show Timestamps"
+                                       Style="{StaticResource BaseTextStyle}"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,10" />
+
+                            <CheckBox Content="Show message timestamps"
+                                      IsChecked="{Binding Config.ShowTimestamps, UpdateSourceTrigger=PropertyChanged}"
+                                      Foreground="{StaticResource TextBrush}"
+                                      Margin="0,0,0,20" />
+
+                        </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
             </TabControl>
 

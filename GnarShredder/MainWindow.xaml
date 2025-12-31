@@ -5,21 +5,139 @@
          xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
          xmlns:local="clr-namespace:GnarShredder"
          xmlns:views="clr-namespace:GnarShredder.Views"
+         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
          mc:Ignorable="d"
          Title="GnarShredder" Height="600" Width="900"
          WindowStyle="SingleBorderWindow"
          WindowState="Maximized"
-         AllowsTransparency="False"
-         Background="Transparent"
+         Icon="pack://application:,,,/assets/shred.png"
          Loaded="OnWindowLoaded">
 
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="34"
+                           ResizeBorderThickness="5"
+                           GlassFrameThickness="-1"
+                           CornerRadius="0" />
+    </shell:WindowChrome.WindowChrome>
+
     <Grid Background="{StaticResource PrimaryBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="34" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="220" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border Grid.Column="0"
+        <!-- Custom Title Bar with Ocean Blue Background -->
+        <Border Grid.Row="0" Grid.ColumnSpan="2"
+                Background="#0077BE"
+                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+            <Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <Image Source="pack://application:,,,/assets/shred.png" Width="20" Height="20" Margin="0,0,8,0" />
+                    <TextBlock Text="GnarShredder"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="White"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- Window Control Buttons -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Content="🗕"
+                            Click="MinimizeWindow"
+                            Width="46" Height="34"
+                            Background="Transparent"
+                            Foreground="White"
+                            BorderThickness="0"
+                            FontSize="14"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Cursor="Hand">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#0088DD" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="🗖"
+                            Click="MaximizeWindow"
+                            Width="46" Height="34"
+                            Background="Transparent"
+                            Foreground="White"
+                            BorderThickness="0"
+                            FontSize="14"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Cursor="Hand">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#0088DD" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="✕"
+                            Click="CloseWindow"
+                            Width="46" Height="34"
+                            Background="Transparent"
+                            Foreground="White"
+                            BorderThickness="0"
+                            FontSize="16"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Cursor="Hand">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#E81123" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="0"
                 Background="{StaticResource SecondaryBrush}">
             <StackPanel>
                 <Border Padding="20"
@@ -45,6 +163,11 @@
                 <Button Content="⚙️ Options"
                         Command="{Binding SelectTabCommand}"
                         CommandParameter="Options"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+                <Button Content="🖥️ Console"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Console"
                         Style="{StaticResource NavButtonStyle}"
                         Margin="10,5,10,5" />
 
@@ -77,7 +200,7 @@
             </StackPanel>
         </Border>
 
-        <Border Grid.Column="1"
+        <Border Grid.Row="1" Grid.Column="1"
                 BorderThickness="1,0,0,0"
                 BorderBrush="{StaticResource SecondaryBrush}">
             <Grid>
@@ -202,6 +325,13 @@
                                         <Setter Property="Content">
                                                 <Setter.Value>
                                                             <views:OptionsView />
+                                                        </Setter.Value>
+                                            </Setter>
+                                        </DataTrigger>
+                                    <DataTrigger Binding="{Binding SelectedTab}" Value="Console">
+                                        <Setter Property="Content">
+                                                <Setter.Value>
+                                                            <views:ConsoleView />
                                                         </Setter.Value>
                                             </Setter>
                                         </DataTrigger>

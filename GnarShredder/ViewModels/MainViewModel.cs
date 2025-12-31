@@ -25,6 +25,7 @@ public class MainViewModel : INotifyPropertyChanged
 
     public ObservableCollection<ChatMessage> ChatMessages { get; } = new();
     public ObservableCollection<ProjectFile> ProjectFiles { get; } = new();
+    public ObservableCollection<ConsoleLogEntry> ConsoleLog { get; } = new();
 
     public string InputText
     {
@@ -34,6 +35,21 @@ public class MainViewModel : INotifyPropertyChanged
             if (_inputText != value)
             {
                 _inputText = value;
+                OnPropertyChanged();
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+    }
+
+    private string _consoleInputText = string.Empty;
+    public string ConsoleInputText
+    {
+        get => _consoleInputText;
+        set
+        {
+            if (_consoleInputText != value)
+            {
+                _consoleInputText = value;
                 OnPropertyChanged();
                 CommandManager.InvalidateRequerySuggested();
             }
@@ -118,22 +134,40 @@ public class MainViewModel : INotifyPropertyChanged
     public ICommand SaveConfigCommand { get; }
     public ICommand ClearChatCommand { get; }
     public ICommand CompactChatCommand { get; }
+    public ICommand RunCommandCommand { get; }
+    public ICommand ClearConsoleCommand { get; }
+    public ICommand SaveConsoleCommand { get; }
 
     private CliService _cliService;
     private DualCliManager _dualCliManager;
+    private BackgroundShellManager _shellManager;
+    private ConsoleLogger _consoleLogger;
 
     public MainViewModel(AppConfig? config = null)
     {
         _config = config ?? AppConfig.Load();
         _dualCliManager = new DualCliManager(_config);
         _cliService = new CliService(_dualCliManager.ActiveCliPath, _dualCliManager.ActiveModel, _config.OutputFormat, _dualCliManager.IsOpencodeActive);
-        _config.PropertyChanged += (s, e) => UpdateCliService();
+
+        // Initialize console services
+        _consoleLogger = new ConsoleLogger(ConsoleLog);
+        _shellManager = new BackgroundShellManager(entry => _consoleLogger.LogEntry(entry));
+
+        _config.PropertyChanged += (s, e) =>
+        {
+            UpdateCliService();
+            _config.Save(); // Auto-save on any config change
+        };
+
         SelectTabCommand = new RelayCommand<string>(SelectTab);
         SendMessageCommand = new RelayCommand(SendMessage, () => !string.IsNullOrWhiteSpace(InputText));
         CancelCommand = new RelayCommand(CancelOperation, () => IsProcessing);
         SaveConfigCommand = new RelayCommand(SaveConfig);
         ClearChatCommand = new RelayCommand(ClearChat);
         CompactChatCommand = new RelayCommand(CompactChat, () => ChatMessages.Count >= 5);
+        RunCommandCommand = new RelayCommand(RunCommand, () => !string.IsNullOrWhiteSpace(ConsoleInputText));
+        ClearConsoleCommand = new RelayCommand(ClearConsole);
+        SaveConsoleCommand = new RelayCommand(SaveConsole);
     }
 
     private void UpdateCliService()
@@ -265,13 +299,7 @@ public class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            ChatMessages.Add(new ChatMessage
-            {
-                Role = "System",
-                Content = $"Error: {ex.Message}",
-                IsError = true
-            });
-            OnPropertyChanged(nameof(ChatMessages));
+            _consoleLogger.LogError($"Error sending message: {ex.Message}", LogSource.Chat, ex.StackTrace);
         }
         finally
         {
@@ -416,12 +444,7 @@ RECENT: [last 2-3 exchanges]";
         }
         catch (Exception ex)
         {
-            ChatMessages.Add(new ChatMessage
-            {
-                Role = "System",
-                Content = $"Error loading project files: {ex.Message}",
-                IsError = true
-            });
+            _consoleLogger.LogError($"Error loading project files: {ex.Message}", LogSource.Project, ex.StackTrace);
         }
     }
 
@@ -438,5 +461,65 @@ RECENT: [last 2-3 exchanges]";
             ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" => FileType.Image,
             _ => FileType.Other
         };
+    }
+
+    // Console commands
+    private async void RunCommand()
+    {
+        var command = ConsoleInputText;
+        if (string.IsNullOrWhiteSpace(command)) return;
+
+        // Verify syntax
+        var isValid = await _shellManager.VerifyCommandSyntax(command);
+        if (!isValid)
+        {
+            _consoleLogger.LogError($"Invalid or unsafe command: {command}", LogSource.Manual);
+            return;
+        }
+
+        // Confirm with user
+        var result = MessageBox.Show(
+            $"Execute command?\n\n{command}",
+            "Confirm Command",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question
+        );
+
+        if (result != MessageBoxResult.Yes) return;
+
+        // Log command
+        _consoleLogger.LogCommand(command, LogSource.Manual);
+        ConsoleInputText = string.Empty;
+
+        try
+        {
+            // Execute
+            var output = await _shellManager.ExecuteCommandAsync(command, LogSource.Manual, requireConfirmation: false);
+            _consoleLogger.LogOutput(output, LogSource.Manual);
+        }
+        catch (Exception ex)
+        {
+            _consoleLogger.LogError($"Command execution failed: {ex.Message}", LogSource.Manual, ex.StackTrace);
+        }
+    }
+
+    private void ClearConsole()
+    {
+        ConsoleLog.Clear();
+    }
+
+    private void SaveConsole()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "Log Files (*.log)|*.log|Text Files (*.txt)|*.txt|All Files (*.*)|*.*",
+            DefaultExt = ".log",
+            FileName = $"console_{DateTime.Now:yyyyMMdd_HHmmss}.log"
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            _consoleLogger.SaveToFile(dialog.FileName);
+        }
     }
 }

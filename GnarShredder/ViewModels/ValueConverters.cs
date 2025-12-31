@@ -121,3 +121,27 @@ public class StringToVisibilityConverter : IValueConverter
         throw new NotImplementedException();
     }
 }
+
+public class StringToBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (value is string colorString && !string.IsNullOrEmpty(colorString))
+        {
+            try
+            {
+                return (SolidColorBrush)new BrushConverter().ConvertFromString(colorString);
+            }
+            catch
+            {
+                return new SolidColorBrush(Color.FromRgb(45, 45, 45));
+            }
+        }
+        return new SolidColorBrush(Color.FromRgb(45, 45, 45));
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        throw new NotImplementedException();
+    }
+}

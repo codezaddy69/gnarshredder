@@ -46,6 +46,9 @@
                     <DataTrigger Binding="{Binding SelectedTab}" Value="Options">
                         <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
                     </DataTrigger>
+                    <DataTrigger Binding="{Binding SelectedTab}" Value="Console">
+                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                    </DataTrigger>
                 </Style.Triggers>
             </Style>
 
@@ -56,6 +59,7 @@
             <vm:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
             <vm:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
             <vm:StringToVisibilityConverter x:Key="StringToVisibilityConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
+            <vm:StringToBrushConverter x:Key="StringToBrushConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
 
             <Style x:Key="DarkComboBoxStyle" TargetType="ComboBox">
                 <Setter Property="Background" Value="{StaticResource SecondaryBrush}" />

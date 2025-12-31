@@ -8,6 +8,8 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
-
+  <ItemGroup>
+    <Resource Include="assets\shred.png" />
+  </ItemGroup>
 
 </Project>
