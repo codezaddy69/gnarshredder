@@ -1,6 +1,7 @@
 using System.Windows;
-using GnarShredder.Helpers;
+using GnarShredder.Helpers.UI;
 using GnarShredder.ViewModels;
+using GnarShredder.Models.Core;
 
 namespace GnarShredder;
 
@@ -8,7 +9,7 @@ public partial class MainWindow
 {
     private readonly MainViewModel _viewModel;
 
-    public MainWindow(Models.AppConfig? config = null)
+    public MainWindow(AppConfig? config = null)
     {
         InitializeComponent();
         _viewModel = new MainViewModel(config);

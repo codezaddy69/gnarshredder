@@ -28,8 +28,6 @@ This is where u will see the statstistics, layout, contents in the project folde
 
 - There will be a file tree view on the left pane
 - The file tree view will allow expanding and collapsing folders to see their contents.
-- Below the file tree view will be the folder contents view with a list of icons for the different files in the selected folder. The vertical divider between the two panes will be draggable to adjust the height between each pane.
-- The folder contents view will allow selecting files to view their contents on the right pane by double clicking them. Only one file can be viewed at a time.
 - There will be a file viewer on the right pane. Both panes will be adjustable in size by dragging the divider.
 - The file viewer will have syntax highlighting for code files and a preview for images and text files.
 - The file viewer will have 3 buttons at the top.
@@ -44,9 +42,9 @@ This is where u will see the shell commands output and be able to run shell comm
 - There will be a large text area that displays the output of shell commands run in the console.
 - Below the output area will be a text input box where the user can type shell commands to run.
 - There will be a run button next to the input box that executes the command when clicked. It will display the command. Verify it's syntax then ask if you want to run it on a manual type in.
-- The output area will have a clear button at the top that clears the output history. This will not remove the cached log file.
-- The output area will have a save button at the top that saves the current output history to a user specified file.
-- Errors from the application and errors from running commands to cli apps will appear here with timestamps and the traceback of where the command was run from. Chat session, manual, other places.
+- The output area will have a clear button at the top right that clears the output history. This will not remove the cached log file.
+- The output area will have a save button at the top right that saves the current output history to a user specified file.
+- Errors from the application,  and errors from running commands to cli apps will appear here with timestamps and the traceback of where the command was run from. Chat session, manual, other places.
 - Warnings from the application and warnings from running commands to cli apps will appear here with timestamps and the traceback of where the command was run from. Chat session, manual, other places.
 
 

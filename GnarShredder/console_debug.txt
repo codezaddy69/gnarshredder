@@ -1,0 +1,48 @@
+C:\Users\rogue\Code\gnarshredder\GnarShredder\ViewModels\HistoryViewModel.cs(47,13): warning CS8602: Dereference of a possibly null reference. [C:\Users\rogue\Code\gnarshredder\GnarShredder\GnarShredder_lebj1st4_wpftmp.csproj]
+C:\Users\rogue\Code\gnarshredder\GnarShredder\ViewModels\HistoryViewModel.cs(60,17): warning CS8602: Dereference of a possibly null reference. [C:\Users\rogue\Code\gnarshredder\GnarShredder\GnarShredder_lebj1st4_wpftmp.csproj]
+C:\Users\rogue\Code\gnarshredder\GnarShredder\ViewModels\HistoryViewModel.cs(47,13): warning CS8602: Dereference of a possibly null reference. [C:\Users\rogue\Code\gnarshredder\GnarShredder\GnarShredder.csproj]
+C:\Users\rogue\Code\gnarshredder\GnarShredder\ViewModels\HistoryViewModel.cs(60,17): warning CS8602: Dereference of a possibly null reference. [C:\Users\rogue\Code\gnarshredder\GnarShredder\GnarShredder.csproj]
+[DEBUG] AppConfig.Save() called, saving to: C:\Users\rogue\AppData\Roaming\GnarShredder\gnarshredder-config.json
+[DEBUG] Writing config JSON (699 chars) to file
+[DEBUG] Config saved successfully
+[DEBUG] AppConfig.Save() called, saving to: C:\Users\rogue\AppData\Roaming\GnarShredder\gnarshredder-config.json
+[DEBUG] Writing config JSON (699 chars) to file
+[DEBUG] Config saved successfully
+[DEBUG] ProjectViewModel constructor called
+[DEBUG] Loading file tree for project directory: 'C:\Users\rogue\Code\gnarshredder'
+[DEBUG] Loading file tree from: 'C:\Users\rogue\Code\gnarshredder'
+[DEBUG] Found 4 directories in C:\Users\rogue\Code\gnarshredder
+[DEBUG] Added directory: .claude
+[DEBUG] Added directory: .git
+[DEBUG] Added directory: GnarShredder
+[DEBUG] Added directory: plans
+[DEBUG] Found 6 files in C:\Users\rogue\Code\gnarshredder
+[DEBUG] Added file: .gitignore
+[DEBUG] Added file: CHANGELOG.md
+[DEBUG] Added file: DOCUMENTATION_UPDATE_SUMMARY.md
+[DEBUG] Added file: IMPLEMENTATION_SUMMARY.md
+[DEBUG] Added file: LICENSE
+[DEBUG] Added file: UI_UPDATE_SUMMARY.md
+[DEBUG] Total children added to gnarshredder: 10
+[DEBUG] File tree loaded with 10 items from root
+[DEBUG] MainViewModel created ProjectViewModel: True
+[DEBUG] MainViewModel creating OptionsViewModel with config.ProjectDirectory: 'C:\Users\rogue\Code\gnarshredder'
+[DEBUG] OptionsViewModel created with config: GeminiCliPath='C:\Users\rogue\AppData\Roaming\npm\gemini.cmd', ProjectDirectory='C:\Users\rogue\Code\gnarshredder'
+[DEBUG] MainViewModel.OptionsViewModel getter called: True
+[DEBUG] MainViewModel OptionsViewModel assigned: True
+[DEBUG] ConsoleViewModel constructor called
+[DEBUG] Creating ChatViewModel
+[DEBUG] ChatViewModel created: True
+[DEBUG] ChatView DataContext changed from  to ChatViewModel
+[DEBUG] SelectTab called with 'Console', current SelectedTab: 'Chat'
+[DEBUG] MainViewModel.SelectedTab changing from 'Chat' to 'Console'
+[DEBUG] SelectedTab set to 'Console'
+[DEBUG] ConsoleView_Loaded called, DataContext: NULL
+[DEBUG] ERROR: ConsoleView DataContext is not ConsoleViewModel!
+[DEBUG] ConsoleView_Loaded called, DataContext: NULL
+[DEBUG] ERROR: ConsoleView DataContext is not ConsoleViewModel!
+[DEBUG] Run button clicked, DataContext: NULL
+[DEBUG] Run button: DataContext is not ConsoleViewModel!
+[DEBUG] SelectTab called with 'Chat', current SelectedTab: 'Console'
+[DEBUG] MainViewModel.SelectedTab changing from 'Console' to 'Chat'
+[DEBUG] SelectedTab set to 'Chat'

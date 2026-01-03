@@ -1,6 +1,6 @@
-using GnarShredder.Models;
+using GnarShredder.Models.Core;
 using GnarShredder.ViewModels;
-using GnarShredder.Views;
+using GnarShredder.Views.Dialogs;
 
 namespace GnarShredder.Startup {
     public class StartupCoordinator

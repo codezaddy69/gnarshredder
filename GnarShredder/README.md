@@ -273,6 +273,44 @@ See [CHANGELOG.md](CHANGELOG.md) for a detailed history of changes.
 
 For issues, questions, or contributions, please visit our [GitHub repository](https://github.com/yourusername/gnarshredder).
 
+
+## Breakdown of Architecture
+The GnarShredder application follows a layered architecture, primarily based on the Model-View-ViewModel (MVVM) pattern, which is common for WPF applications. Here's a breakdown of its layers:
+
+1.  **Presentation Layer (View)**
+    *   **Components**: `Views` directory
+ (e.g., `ChatView.xaml`, `ConsoleView.xaml`, `OptionsView.xaml`, `ProjectView.xaml`), `MainWindow.xaml`, `App.xaml`, `Resources/Styles.xaml`, and `Helpers/GlassEffectHelper.cs`.
+    *   **Responsibility**: This
+ layer is responsible for the user interface. It defines how the application looks and presents information to the user. XAML files define the visual structure and controls, while code-behind files contain minimal UI-specific logic (e.g., event handlers that directly relate to UI elements, though most interaction logic is delegated to the ViewModel). It binds
+ to data and commands exposed by the ViewModel.
+
+2.  **Presentation Abstraction Layer (ViewModel)**
+    *   **Components**: `ViewModels` directory (e.g., `MainViewModel.cs`, `RelayCommand.cs`, `ValueConverters.cs`).
+    *   **Responsibility**: This
+ layer acts as an intermediary between the View and the Model/Service layers. ViewModels expose data (properties) and operations (commands) that the View can bind to. They contain the presentation logic, transform Model data for display in the View, and handle user interactions without directly manipulating UI elements. `MainViewModel.cs` is a
+ central component here, orchestrating data flow and service calls.
+
+3.  **Business Logic / Data Layer (Model)**
+    *   **Components**: `Models` directory (e.g., `AppConfig.cs`, `ChatMessage.cs`, `ConsoleLogEntry.cs`, `ProjectFile.cs`).
+
+    *   **Responsibility**: This layer represents the core data structures and business rules of the application. These are plain C# objects (POCOs) that hold application data and may contain validation or domain-specific logic. They are independent of the UI and how data is presented. `AppConfig` specifically
+ manages the application's settings.
+
+4.  **Service / Infrastructure Layer**
+    *   **Components**: `Services` directory (e.g., `CliService.cs`, `DualCliManager.cs`, `GeminiCliProvider.cs`, `OpencodeCliProvider.cs`, `ICliProvider.
+cs`, `BackgroundShellManager.cs`, `ConsoleLogger.cs`).
+    *   **Responsibility**: This layer provides functionalities that interact with external systems or handle cross-cutting concerns necessary for the application's operation.
+        *   **CLI Interaction**: `ICliProvider`, `GeminiCliProvider`,
+ `OpencodeCliProvider`, `DualCliManager`, `CliService` are responsible for communicating with command-line interface tools, likely including AI models (like Gemini) or other internal CLI utilities.
+        *   **Shell Management**: `BackgroundShellManager` handles the execution of shell commands and processes their output asynchronously.
+        
+*   **Logging**: `ConsoleLogger` manages the logging of messages within the application's integrated console view.
+
+5.  **Application Entry Point / Startup Layer**
+    *   **Components**: `App.xaml.cs`, `Startup/StartupCoordinator.cs`.
+    *   **Responsibility**: This layer is
+ responsible for the application's initialization and lifecycle management. `App.xaml.cs` handles the initial startup event, while `StartupCoordinator.cs` performs critical setup tasks such as loading configuration, displaying startup progress, and ensuring the application is ready before the main window is shown.
+
 ## Roadmap
 
 - [ ] Replace emoji icons with SVG icons

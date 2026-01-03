@@ -1,0 +1,129 @@
+[DEBUG] AppConfig.Save() called, saving to: C:\Users\rogue\AppData\Roaming\GnarShredder\gnarshredder-config.json
+[DEBUG] Writing config JSON (699 chars) to file
+[DEBUG] Config saved successfully
+[DEBUG] AppConfig.Save() called, saving to: C:\Users\rogue\AppData\Roaming\GnarShredder\gnarshredder-config.json
+[DEBUG] Writing config JSON (699 chars) to file
+[DEBUG] Config saved successfully
+[DEBUG] ProjectViewModel constructor called
+[DEBUG] Loading file tree for project directory: 'C:\Users\rogue\Code\gnarshredder'
+[DEBUG] Loading file tree from: 'C:\Users\rogue\Code\gnarshredder'
+[DEBUG] Found 4 directories in C:\Users\rogue\Code\gnarshredder
+[DEBUG] Added directory: .claude
+[DEBUG] Added directory: .git
+[DEBUG] Added directory: GnarShredder
+[DEBUG] Added directory: plans
+[DEBUG] Found 6 files in C:\Users\rogue\Code\gnarshredder
+[DEBUG] Added file: .gitignore
+[DEBUG] Added file: CHANGELOG.md
+[DEBUG] Added file: DOCUMENTATION_UPDATE_SUMMARY.md
+[DEBUG] Added file: IMPLEMENTATION_SUMMARY.md
+[DEBUG] Added file: LICENSE
+[DEBUG] Added file: UI_UPDATE_SUMMARY.md
+[DEBUG] Total children added to gnarshredder: 10
+[DEBUG] File tree loaded with 10 items from root
+[DEBUG] MainViewModel created ProjectViewModel: True
+[DEBUG] MainViewModel creating OptionsViewModel with config.ProjectDirectory: 'C:\Users\rogue\Code\gnarshredder'
+[DEBUG] OptionsViewModel created with config: GeminiCliPath='C:\Users\rogue\AppData\Roaming\npm\gemini.cmd', ProjectDirectory='C:\Users\rogue\Code\gnarshredder'
+[DEBUG] MainViewModel.OptionsViewModel getter called: True
+[DEBUG] MainViewModel OptionsViewModel assigned: True
+[DEBUG] ConsoleViewModel constructor called
+[DEBUG] MainViewModel.OptionsViewModel getter called: True
+[DEBUG] OptionsView DataContext changed from  to OptionsViewModel
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsViewModel.Config getter called
+[DEBUG] OptionsView loaded, DataContext type: OptionsViewModel
+[DEBUG] OptionsView DataContext values:
+[DEBUG] OptionsViewModel.Config getter called
+  GeminiCliPath: 'C:\Users\rogue\AppData\Roaming\npm\gemini.cmd'
+[DEBUG] OptionsViewModel.Config getter called
+  OpencodeCliPath: 'C:\Program Files\OpencodeUI\OpenCode\opencode.exe'
+[DEBUG] OptionsViewModel.Config getter called
+  ProjectDirectory: 'C:\Users\rogue\Code\gnarshredder'
+[DEBUG] OptionsViewModel.Config getter called
+  SelectedEngine: 'Gemini'
+[DEBUG] SelectTab called with 'Options', current SelectedTab: 'Options'
+[DEBUG] SelectedTab set to 'Options'
+[DEBUG] SelectTab called with 'Chat', current SelectedTab: 'Options'
+[DEBUG] MainViewModel.SelectedTab changing from 'Options' to 'Chat'
+[DEBUG] SelectedTab set to 'Chat'
+[DEBUG] SelectTab called with 'Options', current SelectedTab: 'Chat'
+[DEBUG] MainViewModel.SelectedTab changing from 'Chat' to 'Options'
+[DEBUG] SelectedTab set to 'Options'
+[DEBUG] OptionsView loaded, DataContext type: OptionsViewModel
+[DEBUG] OptionsView DataContext values:
+[DEBUG] OptionsViewModel.Config getter called
+  GeminiCliPath: 'C:\Users\rogue\AppData\Roaming\npm\gemini.cmd'
+[DEBUG] OptionsViewModel.Config getter called
+  OpencodeCliPath: 'C:\Program Files\OpencodeUI\OpenCode\opencode.exe'
+[DEBUG] OptionsViewModel.Config getter called
+  ProjectDirectory: 'C:\Users\rogue\Code\gnarshredder'
+[DEBUG] OptionsViewModel.Config getter called
+  SelectedEngine: 'Gemini'
+[DEBUG] SelectTab called with 'Options', current SelectedTab: 'Options'
+[DEBUG] SelectedTab set to 'Options'
+[DEBUG] SelectTab called with 'Console', current SelectedTab: 'Options'
+[DEBUG] MainViewModel.SelectedTab changing from 'Options' to 'Console'
+[DEBUG] SelectedTab set to 'Console'
+[DEBUG] SelectTab called with 'Options', current SelectedTab: 'Console'
+[DEBUG] MainViewModel.SelectedTab changing from 'Console' to 'Options'
+[DEBUG] SelectedTab set to 'Options'
+[DEBUG] OptionsView loaded, DataContext type: OptionsViewModel
+[DEBUG] OptionsView DataContext values:
+[DEBUG] OptionsViewModel.Config getter called
+  GeminiCliPath: 'C:\Users\rogue\AppData\Roaming\npm\gemini.cmd'
+[DEBUG] OptionsViewModel.Config getter called
+  OpencodeCliPath: 'C:\Program Files\OpencodeUI\OpenCode\opencode.exe'
+[DEBUG] OptionsViewModel.Config getter called
+  ProjectDirectory: 'C:\Users\rogue\Code\gnarshredder'
+[DEBUG] OptionsViewModel.Config getter called
+  SelectedEngine: 'Gemini'
+[DEBUG] SelectTab called with 'Project', current SelectedTab: 'Options'
+[DEBUG] MainViewModel.SelectedTab changing from 'Options' to 'Project'
+[DEBUG] SelectedTab set to 'Project'
+[DEBUG] ProjectView loaded, DataContext type: , FileTree count: -1
+[DEBUG] ProjectView DataContext changed from  to ProjectViewModel
+[DEBUG] ProjectView DataContext is now type: ProjectViewModel, FileTree count: 10
+[DEBUG] DataContext set via fallback in Loaded, FileTree count: 10
+[DEBUG] TreeView_SelectedItemChanged fired, NewValue: GnarShredder.ViewModels.FileSystemItem
+[DEBUG] Executing OpenFileCommand for UI_UPDATE_SUMMARY.md
+[DEBUG] OpenFile called with item: UI_UPDATE_SUMMARY.md, IsDirectory: False
+[DEBUG] Reading file: C:\Users\rogue\Code\gnarshredder\UI_UPDATE_SUMMARY.md
+[DEBUG] Extension: .md, Definition: MarkDownWithFontSize
+[DEBUG] SelectedPath changing from '' to 'C:\Users\rogue\Code\gnarshredder\UI_UPDATE_SUMMARY.md'
+[DEBUG] LoadFolderContents called with SelectedPath: 'C:\Users\rogue\Code\gnarshredder\UI_UPDATE_SUMMARY.md'
+[DEBUG] SelectedPath invalid or does not exist: 'C:\Users\rogue\Code\gnarshredder\UI_UPDATE_SUMMARY.md'
+[DEBUG] File loaded, content length: 5231, SelectedPath set to: C:\Users\rogue\Code\gnarshredder\UI_UPDATE_SUMMARY.md
+[DEBUG] OpenFile completed, IsFileLoading set to false
+[DEBUG] SelectTab called with 'Project', current SelectedTab: 'Project'
+[DEBUG] SelectedTab set to 'Project'
+[DEBUG] SelectTab called with 'Chat', current SelectedTab: 'Project'
+[DEBUG] MainViewModel.SelectedTab changing from 'Project' to 'Chat'
+[DEBUG] SelectedTab set to 'Chat'
+[DEBUG] SelectTab called with 'Chat', current SelectedTab: 'Chat'
+[DEBUG] SelectedTab set to 'Chat'

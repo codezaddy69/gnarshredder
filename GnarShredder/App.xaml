@@ -3,7 +3,7 @@
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
               xmlns:local="clr-namespace:GnarShredder"
               xmlns:system="clr-namespace:System;assembly=mscorlib"
-              xmlns:vm="clr-namespace:GnarShredder.ViewModels">
+              xmlns:converters="clr-namespace:GnarShredder.ViewModels.Converters">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -52,14 +52,15 @@
                 </Style.Triggers>
             </Style>
 
-            <vm:BoolToBrushConverter x:Key="BoolToBrushConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
-            <vm:InverseBoolConverter x:Key="InverseBoolConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
-            <vm:TabTitleConverter x:Key="TabTitleConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
-            <vm:RoleToBrushConverter x:Key="RoleToBrushConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
-            <vm:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
-            <vm:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
-            <vm:StringToVisibilityConverter x:Key="StringToVisibilityConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
-            <vm:StringToBrushConverter x:Key="StringToBrushConverter" xmlns:vm="clr-namespace:GnarShredder.ViewModels" />
+            <converters:BoolToBrushConverter x:Key="BoolToBrushConverter" />
+            <converters:InverseBoolConverter x:Key="InverseBoolConverter" />
+            <converters:TabTitleConverter x:Key="TabTitleConverter" />
+            <converters:RoleToBrushConverter x:Key="RoleToBrushConverter" />
+            <converters:RoleToTextBrushConverter x:Key="RoleToTextBrushConverter" />
+            <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+            <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
+            <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter" />
+            <converters:StringToBrushConverter x:Key="StringToBrushConverter" />
 
             <Style x:Key="DarkComboBoxStyle" TargetType="ComboBox">
                 <Setter Property="Background" Value="{StaticResource SecondaryBrush}" />

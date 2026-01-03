@@ -1,13 +1,11 @@
-Implementation Plan - GnarShredder Dual-CLI Chat UI Fixes and Enhancements
-2025-12-29 12:00:00
+Implementation Plan - Chat Event Reporting Enhancements
+2026-01-02 12:00:00
 For your approval.
 
 Todo Checklist:
-[ ] Phase 1: Add engine/model selection UI in OptionsView
-[ ] Phase 2: Update CliService for dual-CLI support
-[ ] Phase 3: Add Clear/Compact buttons to ChatView
-[ ] Phase 4: Implement logging with timestamps and chat dumps
-[ ] Phase 5: Set main window to start maximized
+[ ] Phase 1: Update GeminiCliProvider for event streaming
+[ ] Phase 2: Extend ChatViewModel event processing
+[ ] Phase 3: Test and verify event display
 
 ________________________
 
@@ -15,98 +13,64 @@ A. Directory
 Draw up a Viz tree of files to be created w icons
 
 📁 GnarShredder/
-├── 📄 App.xaml.cs (modified)
-├── 📄 MainWindow.xaml (modified)
-├── 📁 ViewModels/
-│   ├── 📄 MainViewModel.cs (modified)
-│   └── 📄 ToolsSettingsViewModel.cs (modified)
-├── 📁 Views/
-│   ├── 📄 OptionsView.xaml (modified)
-│   ├── 📄 ChatView.xaml (modified)
-│   └── 📄 ProjectPickerDialog.cs (modified)
-├── 📁 Services/
-│   ├── 📄 CliService.cs (modified)
-│   └── 📄 DualCliManager.cs (modified)
-├── 📁 Models/
-│   └── 📄 AppConfig.cs (modified)
-├── 📁 Startup/
-│   └── 📄 StartupCoordinator.cs (modified)
-└── 📁 plans/
-    └── 📄 implementation.md (this file)
+├── 📄 Services/CLI/GeminiCliProvider.cs (modified - event streaming)
+└── 📄 ViewModels/Chat/ChatViewModel.cs (modified - event processing)
 
 B. Component Tree
 Draw up a Viz tree of components to be created by file
 
-📄 App.xaml.cs
-├── 🚀 OnStartup (try-catch, maximized window)
-└── 🔧 StartupCoordinator.Ensure()
+📄 GeminiCliProvider.cs
+├── 📡 Event Streaming (init, message, tool_use, tool_result, error, result)
+└── 🛡️ Defensive Parsing (try-catch, null checks)
 
-📄 MainWindow.xaml
-└── 🖼️ WindowState="Maximized"
-
-📄 MainViewModel.cs
-├── 🗣️ ClearChatCommand
-├── 📦 CompactContextCommand
-└── 💬 SendMessage (logging, error handling)
-
-📄 OptionsView.xaml
-├── 🎛️ Engine ComboBox
-├── ⚙️ Model ComboBox (with triggers)
-└── 🌑 Dark ComboBoxItem styles
-
-📄 ChatView.xaml
-└── 🔘 Clear/Compact buttons (top right)
-
-📄 CliService.cs
-├── ✅ Path validation
-├── 🔄 Dynamic args (Gemini: --model; OpenCode: --session)
-└── 📝 Session parsing
-
-📄 AppConfig.cs
-├── 🎯 SelectedEngine
-├── 🤖 SelectedModelGemini/Opencode
-└── 🆔 SessionId
-
-📄 DualCliManager.cs
-├── 🔄 ActiveModel
-└── 🔀 SwitchTo methods
+📄 ChatViewModel.cs
+├── 🔄 ProcessEvent Method (new - handle EVENT: types)
+├── 💬 Message Bubbles (assistant messages)
+└── 📋 Event Logs (tool/meta events, no bubbles)
 
 ________________________
 
 1. Full investigation into each component to change. Breakdown of all changes to be made.
-- App.xaml.cs: Add try-catch in OnStartup; set main.WindowState = WindowState.Maximized; ensure main.Show() after Ensure().
-- StartupCoordinator.cs: Add owner param; set picker.Owner; handle cancel with default path.
-- MainViewModel.cs: Add ClearChatCommand/CompactContextCommand; update SendMessage with Console.WriteLine($"[{DateTime.Now:O}] {msg}"); ensure errors to ChatMessages.
-- CliService.cs: Add File.Exists check; dynamic Arguments based on engine; parse session_id for OpenCode.
-- OptionsView.xaml: Add engine ComboBox; model ComboBox with DataTrigger; ComboBoxItem dark styles.
-- AppConfig.cs: Add SelectedEngine, SelectedModelGemini, SelectedModelOpencode, SessionId properties.
-- DualCliManager.cs: Add ActiveModel; update SwitchTo to set SelectedEngine.
-- ChatView.xaml: Add top-right buttons for Clear/Compact.
-- ProjectPickerDialog.cs: Add Owner property.
+- GeminiCliProvider.cs: Modify ExecuteAsync to stream all JSON events with "EVENT:{type}|{data}" format. Add defensive parsing with try-catch for each event. Update tool_use to use "parameters" and "tool_id". Keep responseBuilder for assistant content.
+- ChatViewModel.cs: Extend ProcessStreamEvent to detect "EVENT:" prefix and route to new ProcessEvent method. ProcessEvent uses switch on type: message → ProcessRegularMessage (bubbles), others → add ChatMessage with Role="Event", IsToolCall=true (no bubbles). Add logging for debugging.
 
 2. Full investigation to track all functions or code snippets are to be moved or refactored. Add to todo list.
-- No major moves; all additions. Refactor SendMessage for logging.
+- No functions to move or refactor; changes are additive extensions to existing methods.
 
 3. Make sure not to break any current systems.
-- Preserve existing Load/Save; add new props.
-- Keep UI bindings; add new.
-- Isolate changes to avoid affecting chat streaming or project loading.
+- Preserve existing ProcessStreamEvent logic for non-EVENT strings.
+- Keep responseBuilder and final ChatMessage unchanged.
+- Event messages use existing UI triggers (IsToolCall for no bubbles).
 
 Statistics
-# of Lines of code to change: ~200
-# of New functions / components: 10 (commands, properties, methods)
+# of Lines of code to change: ~150
+# of New functions / components: 1 (ProcessEvent method)
 # of New files: 0
-# of (insert funny thing from code you noticed): 1 (a variable named _geminiCliPath – ironically specific)
-# Total cups of coffee: 0
+# of (insert funny thing from code you noticed): 1 (the JSON events are like chatty AI gossip, streaming all the drama)
+# Total cups of coffee: 2
 
 Be sure to ask Clarifying Questions
-1. For Compact AI summary: Use the selected CLI to generate summary, or fixed prompt?
-2. Any specific log levels (e.g., only errors to chat)?
-3. Confirm maximized window: Always, or user preference?
+1. Which events to display? (All: init, message, tool_use, tool_result, error, result; or subset?)
+2. How to format event content? (e.g., "Tool Used: read_file" vs full JSON data)
+3. Should events be editable/copyable like messages?
+4. Any specific styling for event logs (colors, icons)?
 
 Make suggestions for
-1. For Speed: Cache CLI responses to avoid re-sends.
-2. For Efficiency: Batch config saves.
-3. For Complexity / Scalability: Modular CLI services for more engines.
+1. For Speed: Cache color picker selections and history loads with lazy loading to avoid UI lag.
+2. For Efficiency: Use ObservableCollection for history lists with virtualization to handle large datasets.
+3. For Complexity / Scalability: Implement history as a plugin-like service to allow future extensions (e.g., search, export).
+
+**Additional Feature: Copy All to Clipboard Button**
+
+**Location:** Status bar left of Compact button.
+
+**Implementation:**
+1. MainViewModel.cs: Add CopyAllChatCommand to copy all chat messages with metadata to clipboard.
+2. MainWindow.xaml: Add button in status bar grid, shift existing buttons.
+
+**Details:**
+- Copies messages with [timestamp] Role: content format.
+- Includes all message types (user, assistant, events).
+- Logs success to console.
 
 Display: Plan is viewable in plans/implementation.md

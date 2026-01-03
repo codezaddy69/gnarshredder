@@ -1,6 +1,6 @@
 using System.Windows;
 using GnarShredder.Startup;
-using GnarShredder.Views;
+using GnarShredder.Views.Dialogs;
 
 namespace GnarShredder
 {
@@ -30,7 +30,7 @@ namespace GnarShredder
             catch (Exception ex)
             {
                 progressWindow.Close();
-                MessageBox.Show($"Startup failed: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                System.Windows.MessageBox.Show($"Startup failed: {ex.Message}", "Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
                 Shutdown();
             }
         }

@@ -4,7 +4,11 @@
          xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
          xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
          xmlns:local="clr-namespace:GnarShredder"
-         xmlns:views="clr-namespace:GnarShredder.Views"
+          xmlns:chat="clr-namespace:GnarShredder.Views.Chat"
+          xmlns:console="clr-namespace:GnarShredder.Views.Console"
+           xmlns:project="clr-namespace:GnarShredder.Views"
+          xmlns:options="clr-namespace:GnarShredder.Views.Options"
+          xmlns:history="clr-namespace:GnarShredder.Views"
          xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
          mc:Ignorable="d"
          Title="GnarShredder" Height="600" Width="900"
@@ -30,10 +34,15 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Custom Title Bar with Ocean Blue Background -->
+        <!-- Custom Title Bar with Warm Ocean Water Gradient -->
         <Border Grid.Row="0" Grid.ColumnSpan="2"
-                Background="#0077BE"
                 shell:WindowChrome.IsHitTestVisibleInChrome="True">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Offset="0" Color="#87CEEB" />
+                    <GradientStop Offset="1" Color="#0077BE" />
+                </LinearGradientBrush>
+            </Border.Background>
             <Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0">
                     <Image Source="pack://application:,,,/assets/shred.png" Width="20" Height="20" Margin="0,0,8,0" />
@@ -140,14 +149,26 @@
         <Border Grid.Row="1" Grid.Column="0"
                 Background="{StaticResource SecondaryBrush}">
             <StackPanel>
-                <Border Padding="20"
+                <Border Padding="15,12"
                         Background="{StaticResource AccentBrush}"
                         Margin="0,0,0,10">
-                    <TextBlock Text="{DynamicResource AppName}"
-                               FontSize="18"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource TextBrush}"
-                               TextAlignment="Center" />
+                    <StackPanel>
+                        <TextBlock Text="Current Project"
+                                   FontSize="10"
+                                   FontWeight="Normal"
+                                   Foreground="{StaticResource TextBrush}"
+                                   Opacity="0.7"
+                                   TextAlignment="Center"
+                                   Margin="0,0,0,4" />
+                        <TextBlock Text="{Binding Config.ProjectDirectory}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxHeight="40" />
+                    </StackPanel>
                 </Border>
 
                 <Button Content="💬 Chat"
@@ -220,6 +241,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
                         <!-- Session ID & Engine/Model -->
@@ -230,37 +252,31 @@
                                        Foreground="{StaticResource AccentBrush}"
                                        VerticalAlignment="Center" />
 
-                            <TextBlock Text="{Binding CurrentSessionId, StringFormat='Session: {0}'}"
+                             <TextBlock Text="{Binding ChatViewModel.CurrentSessionId, StringFormat='Session: {0}'}"
                                        FontSize="11"
                                        Foreground="{StaticResource TextDimBrush}"
                                        VerticalAlignment="Center"
                                        Margin="15,0,0,0"
-                                       Visibility="{Binding CurrentSessionId, Converter={StaticResource StringToVisibilityConverter}}" />
+                                        Visibility="{Binding ChatViewModel.CurrentSessionId, Converter={StaticResource StringToVisibilityConverter}}" />
                         </StackPanel>
 
                         <!-- Center: Processing indicator or metadata -->
-                        <Grid Grid.Column="1" HorizontalAlignment="Center">
-                            <!-- Processing indicator (visible when IsProcessing) -->
-                            <TextBlock Text="⚙️ Processing..."
-                                       FontSize="12"
-                                       Foreground="{StaticResource AccentBrush}"
-                                       VerticalAlignment="Center"
-                                       Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}" />
+                         <Grid Grid.Column="1" HorizontalAlignment="Center">
+                              <!-- Processing indicator (visible when IsProcessing) -->
+                               <ContentControl Content="{Binding ChatViewModel.ProcessingContent}"
+                                               FontSize="12"
+                                               Foreground="{StaticResource AccentBrush}"
+                                               VerticalAlignment="Center"
+                                               Visibility="{Binding ChatViewModel.IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                             <!-- Metadata (visible when NOT processing) -->
-                            <StackPanel Orientation="Horizontal"
-                                       Visibility="{Binding IsProcessing, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                                <TextBlock Text="{Binding TokenCountDisplay}"
-                                           FontSize="12"
-                                           Foreground="{StaticResource TextBrush}"
-                                           VerticalAlignment="Center"
-                                           Margin="0,0,15,0" />
-
-                                <TextBlock Text="{Binding CostDisplay}"
-                                           FontSize="12"
-                                           Foreground="{StaticResource TextBrush}"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
+                              <StackPanel Orientation="Horizontal"
+                                         Visibility="{Binding ChatViewModel.IsProcessing, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                  <TextBlock Text="{Binding ChatViewModel.TokenDisplay}"
+                                             FontSize="12"
+                                             Foreground="{StaticResource TextBrush}"
+                                             VerticalAlignment="Center" />
+                             </StackPanel>
                         </Grid>
 
                         <!-- Temperature control -->
@@ -283,8 +299,17 @@
                                      CaretBrush="{StaticResource TextBrush}" />
                         </StackPanel>
 
-                        <!-- Compact button -->
+                        <!-- Copy All button -->
                         <Button Grid.Column="3"
+                                Content="📋 Copy All"
+                                Command="{Binding CopyAllChatCommand}"
+                                Style="{StaticResource GlassButtonStyle}"
+                                Padding="8,4"
+                                FontSize="12"
+                                Margin="5,0" />
+
+                        <!-- Compact button -->
+                        <Button Grid.Column="4"
                                 Content="🗜️ Compact"
                                 Command="{Binding CompactChatCommand}"
                                 Style="{StaticResource GlassButtonStyle}"
@@ -293,7 +318,7 @@
                                 Margin="5,0" />
 
                         <!-- Clear button -->
-                        <Button Grid.Column="4"
+                        <Button Grid.Column="5"
                                 Content="🗑️ Clear"
                                 Command="{Binding ClearChatCommand}"
                                 Style="{StaticResource GlassButtonStyle}"
@@ -310,31 +335,38 @@
                                     <DataTrigger Binding="{Binding SelectedTab}" Value="Chat">
                                         <Setter Property="Content">
                                                 <Setter.Value>
-                                                            <views:ChatView />
+                                                            <chat:ChatView DataContext="{Binding ChatViewModel}" />
                                                         </Setter.Value>
                                             </Setter>
                                         </DataTrigger>
                                     <DataTrigger Binding="{Binding SelectedTab}" Value="Project">
                                         <Setter Property="Content">
                                                 <Setter.Value>
-                                                            <views:ProjectView />
+                                                            <project:ProjectView DataContext="{Binding ProjectViewModel}" />
                                                         </Setter.Value>
                                             </Setter>
                                         </DataTrigger>
-                                    <DataTrigger Binding="{Binding SelectedTab}" Value="Options">
-                                        <Setter Property="Content">
-                                                <Setter.Value>
-                                                            <views:OptionsView />
-                                                        </Setter.Value>
-                                            </Setter>
-                                        </DataTrigger>
-                                    <DataTrigger Binding="{Binding SelectedTab}" Value="Console">
-                                        <Setter Property="Content">
-                                                <Setter.Value>
-                                                            <views:ConsoleView />
-                                                        </Setter.Value>
-                                            </Setter>
-                                        </DataTrigger>
+                                     <DataTrigger Binding="{Binding SelectedTab}" Value="Options">
+                                         <Setter Property="Content">
+                                                 <Setter.Value>
+                                                             <options:OptionsView />
+                                                         </Setter.Value>
+                                             </Setter>
+                                         </DataTrigger>
+                                     <DataTrigger Binding="{Binding SelectedTab}" Value="Console">
+                                         <Setter Property="Content">
+                                                 <Setter.Value>
+                                                             <console:ConsoleView DataContext="{Binding ConsoleViewModel}" />
+                                                         </Setter.Value>
+                                             </Setter>
+                                         </DataTrigger>
+                                     <DataTrigger Binding="{Binding SelectedTab}" Value="History">
+                                         <Setter Property="Content">
+                                                 <Setter.Value>
+                                                             <history:HistoryView DataContext="{Binding HistoryViewModel}" />
+                                                         </Setter.Value>
+                                             </Setter>
+                                         </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </ContentControl.Style>
