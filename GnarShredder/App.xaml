@@ -57,6 +57,7 @@
             <converters:TabTitleConverter x:Key="TabTitleConverter" />
             <converters:RoleToBrushConverter x:Key="RoleToBrushConverter" />
             <converters:RoleToTextBrushConverter x:Key="RoleToTextBrushConverter" />
+            <converters:RoleDisplayConverter x:Key="RoleDisplayConverter" />
             <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
             <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
             <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter" />

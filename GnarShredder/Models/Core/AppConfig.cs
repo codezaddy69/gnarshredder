@@ -17,9 +17,11 @@ public class AppConfig : INotifyPropertyChanged
     private string _selectedModelGemini = "gemini-2.5-flash";
     private string _selectedModelOpencode = "opencode/big-pickle";
     private string _sessionId = string.Empty;
+    private string _currentGeminiSessionId = string.Empty;
     private string _outputFormat = "stream-json";
     private bool _autoApproveTools = false;
     private double _temperature = 0.7;
+    private double _cliTimeoutSeconds = 300.0;
 
     // Chat customization settings
     private string _chatFontFamily = "Segoe UI";
@@ -71,6 +73,12 @@ public class AppConfig : INotifyPropertyChanged
         get => _sessionId;
         set { _sessionId = value; OnPropertyChanged(); }
     }
+
+    public string CurrentGeminiSessionId
+    {
+        get => _currentGeminiSessionId;
+        set { _currentGeminiSessionId = value; OnPropertyChanged(); }
+    }
     public string OutputFormat
     {
         get => _outputFormat;
@@ -85,6 +93,11 @@ public class AppConfig : INotifyPropertyChanged
     {
         get => _temperature;
         set { _temperature = value; OnPropertyChanged(); }
+    }
+    public double CliTimeoutSeconds
+    {
+        get => _cliTimeoutSeconds;
+        set { _cliTimeoutSeconds = value; OnPropertyChanged(); }
     }
 
     // Chat customization properties

@@ -13,13 +13,15 @@ public class GeminiCliProvider : ICliProvider
     private readonly string _model;
     private readonly string _outputFormat;
     private readonly ConsoleLogger _logger;
+    private readonly AppConfig _config;
 
-    public GeminiCliProvider(string cliPath, string model, string outputFormat, ConsoleLogger logger)
+    public GeminiCliProvider(string cliPath, string model, string outputFormat, ConsoleLogger logger, AppConfig config)
     {
         _cliPath = cliPath ?? "gemini";
         _model = model ?? "gemini-2.5-flash";
         _outputFormat = outputFormat ?? "stream-json";
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _config = config ?? throw new ArgumentNullException(nameof(config));
     }
 
     public async Task<ChatMessage> ExecuteAsync(
@@ -30,49 +32,57 @@ public class GeminiCliProvider : ICliProvider
         ConsoleLogger logger)
     {
         Console.WriteLine($"[DEBUG] GeminiCliProvider.ExecuteAsync started");
-        var arguments = $"\"{EscapeArg(prompt)}\" --model {_model} --output-format {_outputFormat}";
-        _logger.LogInfo($"Executing Gemini CLI: {_cliPath} {arguments}", LogSource.AI);
 
-        var process = new Process
+        // Retry logic for transient failures
+        const int maxRetries = 3;
+        for (int attempt = 1; attempt <= maxRetries; attempt++)
         {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = _cliPath,
-                Arguments = arguments,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8
-            }
-        };
-
-        if (!string.IsNullOrEmpty(workingDirectory))
-        {
-            process.StartInfo.WorkingDirectory = workingDirectory;
-            AppConfig.Log($"Working directory: {workingDirectory}");
-        }
-
-        var responseBuilder = new StringBuilder();
-        var hasError = false;
-        var stderrMessages = new StringBuilder();
-
-        process.OutputDataReceived += (sender, args) =>
-        {
-            if (string.IsNullOrEmpty(args.Data))
-            {
-                return;
-            }
-
-            AppConfig.Log($"[Gemini] stdout: {args.Data}");
-
             try
             {
-                var jsonEvent = JsonSerializer.Deserialize<JsonElement>(args.Data);
+                var arguments = $"\"{EscapeArg(prompt)}\" --model {_model} --output-format {_outputFormat}";
+                _logger.LogInfo($"Executing Gemini CLI (attempt {attempt}/{maxRetries}): {_cliPath} {arguments}", LogSource.AI);
 
-                if (jsonEvent.TryGetProperty("type", out var typeProperty))
+                var process = new Process
                 {
+                    StartInfo = new ProcessStartInfo
+                    {
+                        FileName = _cliPath,
+                        Arguments = arguments,
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        CreateNoWindow = true,
+                        StandardOutputEncoding = Encoding.UTF8,
+                        StandardErrorEncoding = Encoding.UTF8
+                    }
+                };
+
+                if (!string.IsNullOrEmpty(workingDirectory))
+                {
+                    process.StartInfo.WorkingDirectory = workingDirectory;
+                    AppConfig.Log($"Working directory: {workingDirectory}");
+                }
+
+                var responseBuilder = new StringBuilder();
+                var hasError = false;
+                string currentSessionId = null;
+                var stderrMessages = new StringBuilder();
+
+                process.OutputDataReceived += (sender, args) =>
+                {
+                    if (string.IsNullOrEmpty(args.Data))
+                    {
+                        return;
+                    }
+
+                    AppConfig.Log($"[Gemini] stdout: {args.Data}");
+
+                    try
+                    {
+                        var jsonEvent = JsonSerializer.Deserialize<JsonElement>(args.Data);
+
+                        if (jsonEvent.TryGetProperty("type", out var typeProperty))
+                        {
                     var eventType = typeProperty.GetString();
                     AppConfig.Log($"[Gemini] JSON event type: {eventType}");
 
@@ -83,6 +93,7 @@ public class GeminiCliProvider : ICliProvider
                         case "init":
                             var sessionId = jsonEvent.TryGetProperty("session_id", out var sid) ? sid.GetString() ?? "unknown" : "unknown";
                             var model = jsonEvent.TryGetProperty("model", out var mdl) ? mdl.GetString() ?? "unknown" : "unknown";
+                            currentSessionId = sessionId; // Store for status bar
                             eventData = $"{sessionId}|{model}";
                             break;
 
@@ -93,7 +104,7 @@ public class GeminiCliProvider : ICliProvider
                             // Keep streaming for assistant messages
                             if (role == "assistant" && !string.IsNullOrEmpty(contentText))
                             {
-                                responseBuilder.AppendLine(contentText);
+                                responseBuilder.Append(contentText);
                                 onStreamEvent?.Invoke(contentText);
                             }
                             break;
@@ -154,6 +165,15 @@ public class GeminiCliProvider : ICliProvider
                 // Collect stderr but don't immediately treat as error
                 // CLI tools often write informational messages to stderr
                 stderrMessages.AppendLine(args.Data);
+
+                // Limit stderr buffer to prevent memory bloat (keep last 10KB)
+                const int maxStderrLength = 10240;
+                if (stderrMessages.Length > maxStderrLength)
+                {
+                    var current = stderrMessages.ToString();
+                    stderrMessages.Clear();
+                    stderrMessages.Append(current.Substring(current.Length - maxStderrLength));
+                }
             }
         };
 
@@ -165,7 +185,7 @@ public class GeminiCliProvider : ICliProvider
         {
             // Create linked cancellation token with timeout
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(60)); // 60 second timeout
+                timeoutCts.CancelAfter(TimeSpan.FromSeconds(_config.CliTimeoutSeconds)); // Configurable timeout
 
             await process.WaitForExitAsync(timeoutCts.Token);
         }
@@ -215,16 +235,47 @@ public class GeminiCliProvider : ICliProvider
         AppConfig.Log($"[Gemini] Response Length: {responseContent.Length}");
         Console.WriteLine($"[DEBUG] GeminiCliProvider.ExecuteAsync completed, response length: {responseContent.Length}, hasError: {hasError}");
 
+        // Update config with current session ID
+        if (!string.IsNullOrEmpty(currentSessionId))
+        {
+            _config.CurrentGeminiSessionId = currentSessionId;
+        }
+        // Session resumption disabled - always start fresh
+
+                return new ChatMessage
+                {
+                    Role = hasError ? "System" : "Assistant",
+                    Content = responseContent,
+                    IsError = hasError,
+                    Timestamp = DateTime.UtcNow,
+                    SessionId = currentSessionId,
+                };
+            }
+            catch (Exception ex) when (attempt < maxRetries)
+            {
+                _logger.LogWarning($"CLI execution failed (attempt {attempt}/{maxRetries}): {ex.Message}. Retrying...", LogSource.AI);
+                await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, attempt - 1)), cancellationToken); // Exponential backoff
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"CLI execution failed after {maxRetries} attempts: {ex.Message}", LogSource.AI, ex.StackTrace);
+                return new ChatMessage
+                {
+                    Role = "System",
+                    Content = $"Error: Failed to execute after {maxRetries} attempts: {ex.Message}",
+                    IsError = true,
+                    Timestamp = DateTime.UtcNow,
+                };
+            }
+        }
+
+        // This should never be reached, but just in case
         return new ChatMessage
         {
-            Role = hasError ? "System" : "Assistant",
-            Content = responseContent,
-            IsError = hasError,
+            Role = "System",
+            Content = "Error: Unexpected execution failure",
+            IsError = true,
             Timestamp = DateTime.UtcNow,
-            SessionId = null, // Gemini doesn't provide session IDs
-            MessageId = null,
-            TokenCount = 0, // Default to 0 since Gemini doesn't provide token count
-            Cost = 0
         };
     }
 

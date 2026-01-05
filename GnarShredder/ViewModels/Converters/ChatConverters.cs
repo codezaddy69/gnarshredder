@@ -54,3 +54,27 @@ public class RoleToTextBrushConverter : IMultiValueConverter
         throw new NotImplementedException();
     }
 }
+
+public class RoleDisplayConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (values.Length < 3) return "Unknown";
+
+        var role = values[0]?.ToString();
+        var engine = values[1]?.ToString();
+        var model = values[2]?.ToString();
+
+        if (role == "Assistant" && !string.IsNullOrEmpty(engine) && !string.IsNullOrEmpty(model))
+        {
+            return $"{engine} {model} Assistant";
+        }
+
+        return role ?? "Unknown";
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
+    {
+        throw new NotImplementedException();
+    }
+}

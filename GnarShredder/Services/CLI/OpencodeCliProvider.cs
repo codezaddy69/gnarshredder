@@ -13,14 +13,16 @@ public class OpencodeCliProvider : ICliProvider
     private readonly string _model;
     private readonly string _outputFormat;
     private readonly ConsoleLogger _logger;
+    private readonly AppConfig _config;
     public string SessionId { get; set; } = string.Empty;
 
-    public OpencodeCliProvider(string cliPath, string model, string outputFormat, ConsoleLogger logger)
+    public OpencodeCliProvider(string cliPath, string model, string outputFormat, ConsoleLogger logger, AppConfig config)
     {
         _cliPath = cliPath ?? "opencode";
         _model = model ?? "google/gemini-2.0-flash";
         _outputFormat = outputFormat ?? "stream-json";
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _config = config ?? throw new ArgumentNullException(nameof(config));
     }
 
     public async Task<ChatMessage> ExecuteAsync(

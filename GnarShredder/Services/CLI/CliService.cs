@@ -9,6 +9,7 @@ public class CliService
 {
     private readonly ICliProvider _provider;
     private readonly ConsoleLogger _logger;
+    private readonly AppConfig _config;
 
     public string SessionId
     {
@@ -16,7 +17,7 @@ public class CliService
         set { if (_provider is OpencodeCliProvider op) op.SessionId = value; }
     }
 
-    public CliService(string cliPath, string model, string outputFormat, bool isOpencode, ConsoleLogger logger)
+    public CliService(string cliPath, string model, string outputFormat, bool isOpencode, ConsoleLogger logger, AppConfig config)
     {
         if (string.IsNullOrWhiteSpace(cliPath))
             throw new ArgumentException("CLI path cannot be empty", nameof(cliPath));
@@ -25,10 +26,11 @@ public class CliService
             throw new InvalidOperationException($"CLI executable not found at path: {cliPath}");
 
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _config = config ?? throw new ArgumentNullException(nameof(config));
 
         _provider = isOpencode
-            ? new OpencodeCliProvider(cliPath, model, outputFormat, _logger)
-            : new GeminiCliProvider(cliPath, model, outputFormat, _logger);
+            ? new OpencodeCliProvider(cliPath, model, outputFormat, _logger, _config)
+            : new GeminiCliProvider(cliPath, model, outputFormat, _logger, _config);
     }
 
     public Task<ChatMessage> ExecutePromptAsync(

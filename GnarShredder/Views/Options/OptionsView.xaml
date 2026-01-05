@@ -149,6 +149,20 @@
                       IsChecked="{Binding Config.AutoApproveTools}"
                       Foreground="{StaticResource TextBrush}" />
 
+            <TextBlock Text="CLI Timeout (seconds)"
+                       Style="{StaticResource BaseTextStyle}"
+                       FontWeight="SemiBold"
+                       Margin="0,0,0,10" />
+
+            <Slider Minimum="30" Maximum="600"
+                    Value="{Binding Config.CliTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}"
+                    Margin="0,0,0,10" />
+
+            <TextBlock Text="{Binding Config.CliTimeoutSeconds, StringFormat='Timeout: {0} seconds'}"
+                       Style="{StaticResource BaseTextStyle}"
+                       Foreground="{StaticResource TextDimBrush}"
+                       Margin="0,0,0,20" />
+
                 </StackPanel>
                 </TabItem>
 
@@ -344,7 +358,7 @@
                                         Margin="0,0,0,10" />
 
                              <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
-                                 <TextBox Text="{Binding Config.UserTextColor, UpdateSourceTrigger=PropertyChanged}"
+                                  <TextBox Text="{Binding Config.UserTextColor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                           Width="100"
                                           Padding="8"
                                           Background="{StaticResource SecondaryBrush}"
@@ -372,7 +386,7 @@
                                         Margin="0,0,0,10" />
 
                              <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
-                                 <TextBox Text="{Binding Config.AiTextColor, UpdateSourceTrigger=PropertyChanged}"
+                                  <TextBox Text="{Binding Config.AiTextColor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                           Width="100"
                                           Padding="8"
                                           Background="{StaticResource SecondaryBrush}"

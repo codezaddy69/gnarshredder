@@ -91,6 +91,11 @@ GnarShredder provides a polished graphical interface for Google's gemini-cli and
   - Active CLI state management
   - Path validation and auto-detection
   - Context switching between Gemini and OpenCode
+- **Custom Tools**: Stub implementations for AI tool calls
+  - Located in `tools/` directory as individual C# files
+  - Configured in `~/.gemini/settings.json` for Gemini CLI
+  - Executed with `dotnet run`; logs tool firings to console; returns dummy results
+  - Future: Compile to .exe files for better performance
 
 #### Helpers
 - **GlassEffectHelper**: Windows DWM glass effect implementation
@@ -158,7 +163,14 @@ GnarShredder provides a polished graphical interface for Google's gemini-cli and
 - Streaming output: `gemini --prompt "query" --output-format stream-json`
 - Model selection: `gemini --prompt "query" -m gemini-3.0-flash`
 - Working directory: `gemini --prompt "query" --include-directories src,docs`
+- Custom tools: Configured in `~/.gemini/settings.json`
 - Full documentation: https://geminicli.com/docs/cli/headless/
+
+**Custom Tools Setup**:
+- Tools are defined in `tools/` directory as C# files (stubs for now)
+- Configured in `~/.gemini/settings.json` under `tools.custom`
+- Each tool runs with `dotnet run`, logs firings to console, and returns dummy results
+- Future: Compile to .exe files for production use
 
 ### Chatting with gemini-cli
 

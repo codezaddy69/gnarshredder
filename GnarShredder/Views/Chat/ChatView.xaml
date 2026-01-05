@@ -41,15 +41,19 @@
                                                  <Setter Property="Background" Value="Transparent" />
                                              </DataTrigger>
                                             <!-- Regular message bubbles -->
-                                            <DataTrigger Binding="{Binding Role}" Value="User">
-                                                <Setter Property="Background" Value="{Binding DataContext.Config.UserBubbleColor, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource StringToBrushConverter}}" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Role}" Value="Assistant">
-                                                <Setter Property="Background" Value="{Binding DataContext.Config.AiBubbleColor, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource StringToBrushConverter}}" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Role}" Value="System">
-                                                <Setter Property="Background" Value="#FF4444" />
-                                            </DataTrigger>
+                                             <DataTrigger Binding="{Binding Role}" Value="User">
+                                                 <Setter Property="Background" Value="{Binding DataContext.Config.UserBubbleColor, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource StringToBrushConverter}}" />
+                                             </DataTrigger>
+                                             <DataTrigger Binding="{Binding Role}" Value="Assistant">
+                                                 <Setter Property="Background" Value="{Binding DataContext.Config.AiBubbleColor, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource StringToBrushConverter}}" />
+                                             </DataTrigger>
+                                             <DataTrigger Binding="{Binding Role}" Value="System">
+                                                 <Setter Property="Background" Value="Transparent" />
+                                                 <Setter Property="CornerRadius" Value="0" />
+                                                 <Setter Property="Padding" Value="0" />
+                                                 <Setter Property="Margin" Value="0,2" />
+                                                 <Setter Property="BorderThickness" Value="0" />
+                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
@@ -64,11 +68,18 @@
                                     </EventTrigger>
                                 </Border.Triggers>
                                  <StackPanel>
-                                    <TextBlock Text="{Binding Role}"
-                                               FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextBrush}"
-                                               FontFamily="Segoe UI"
-                                               FontSize="12" />
+                                     <TextBlock FontWeight="SemiBold"
+                                                Foreground="{StaticResource TextBrush}"
+                                                FontFamily="Segoe UI"
+                                                FontSize="12">
+                                         <TextBlock.Text>
+                                             <MultiBinding Converter="{StaticResource RoleDisplayConverter}">
+                                                 <Binding Path="Role" />
+                                                 <Binding Path="DataContext.Config.SelectedEngine" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                                 <Binding Path="DataContext.DualCliManager.ActiveModel" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                             </MultiBinding>
+                                         </TextBlock.Text>
+                                     </TextBlock>
                                      <!-- Message content as TextBox (for copy functionality) -->
                                       <TextBox Text="{Binding Content, Mode=OneWay}"
                                                TextWrapping="Wrap"

@@ -37,6 +37,7 @@ public class ChatViewModel : ViewModelBase
     private double _totalCost = 0.0;
 
     public ObservableCollection<ChatMessage> ChatMessages { get; } = new();
+    public ObservableCollection<ChatMessage> SystemMessages { get; } = new();
 
     public string InputText
     {
@@ -75,6 +76,10 @@ public class ChatViewModel : ViewModelBase
     }
 
     public string TokenDisplay => $"Tokens: {_totalTokens}/{400}k | Cost: ${_totalCost:F4}";
+
+    // Public properties for XAML binding
+    public AppConfig Config => _config;
+    public DualCliManager DualCliManager => _dualCliManager;
 
     public ICommand SendMessageCommand { get; }
     public ICommand CancelCommand { get; }
@@ -146,6 +151,12 @@ public class ChatViewModel : ViewModelBase
 
             if (response != null)
             {
+                // Remove any streaming assistant messages to prevent duplication
+                var streamingMessages = ChatMessages.Where(m => m.Role == "Assistant" && m.IsStreaming).ToList();
+                foreach (var msg in streamingMessages)
+                {
+                    ChatMessages.Remove(msg);
+                }
 
                 var lastMessage = ChatMessages.LastOrDefault();
                 if (lastMessage != null && lastMessage.Role == "Assistant")
@@ -163,10 +174,11 @@ public class ChatViewModel : ViewModelBase
 
                 }
 
-                // Update metadata from response
+// Update metadata from response
                 if (!string.IsNullOrEmpty(response.SessionId))
                 {
                     CurrentSessionId = response.SessionId;
+                    _config.CurrentGeminiSessionId = response.SessionId;
 
                 }
 
@@ -275,28 +287,17 @@ public class ChatViewModel : ViewModelBase
             arguments = "{}";
         }
 
-        var lastMessage = ChatMessages.LastOrDefault();
-        if (lastMessage != null && lastMessage.Role == "Assistant" && lastMessage.IsStreaming)
+        // Always create separate tool call messages
+        var toolMessage = new ChatMessage
         {
-            lastMessage.IsToolCall = true;
-            lastMessage.ToolName = toolName;
-            lastMessage.ToolArguments = arguments;
-            lastMessage.ToolCallId = toolCallId;
-            lastMessage.Content = $"🔧 Calling tool: {toolName}";
-        }
-        else
-        {
-            var toolMessage = new ChatMessage
-            {
-                Role = "Assistant",
-                Content = $"🔧 Calling tool: {toolName}",
-                IsToolCall = true,
-                ToolName = toolName,
-                ToolArguments = arguments,
-                ToolCallId = toolCallId
-            };
-            ChatMessages.Add(toolMessage);
-        }
+            Role = "System",
+            Content = $"⚙️ Tool: {toolName} | Params: {arguments} | ID: {toolCallId}",
+            IsToolCall = true,
+            ToolName = toolName,
+            ToolArguments = arguments,
+            ToolCallId = toolCallId
+        };
+        ChatMessages.Add(toolMessage);
 
         RegisterToolCall(toolCallId, ChatMessages.Last());
     }
@@ -372,8 +373,8 @@ public class ChatViewModel : ViewModelBase
                     var toolId = toolParts[2];
                     var eventMessage = new ChatMessage
                     {
-                        Role = "Event",
-                        Content = $"🔧 Tool Used: {toolName}",
+                        Role = "System",
+                        Content = $"⚙️ Tool: {toolName} | Params: {toolArgs} | ID: {toolId}",
                         IsToolCall = true,
                         ToolName = toolName,
                         ToolArguments = toolArgs,
@@ -384,26 +385,14 @@ public class ChatViewModel : ViewModelBase
                 break;
 
             case "tool_result":
-                var resultParts = eventData.Split('|', 3);
-                if (resultParts.Length >= 3)
-                {
-                    var resultId = resultParts[0];
-                    var resultStatus = resultParts[1];
-                    var resultOutput = resultParts[2];
-                    var eventMessage = new ChatMessage
-                    {
-                        Role = "Event",
-                        Content = $"✅ Tool Result ({resultStatus}): {(resultOutput.Length > 100 ? resultOutput.Substring(0, 100) + "..." : resultOutput)}",
-                        IsToolCall = true
-                    };
-                    ChatMessages.Add(eventMessage);
-                }
+                // Suppress tool completion messages completely
+                _consoleLogger.LogInfo($"Tool completed: {eventData}", LogSource.Chat);
                 break;
 
             case "error":
                 var errorMessage = new ChatMessage
                 {
-                    Role = "Event",
+                    Role = "System",
                     Content = $"❌ Error: {eventData}",
                     IsError = true
                 };
@@ -411,35 +400,19 @@ public class ChatViewModel : ViewModelBase
                 break;
 
             case "init":
-                var initParts = eventData.Split('|', 2);
-                var sessionId = initParts.Length > 0 ? initParts[0] : "unknown";
-                var model = initParts.Length > 1 ? initParts[1] : "unknown";
-                var initMessage = new ChatMessage
-                {
-                    Role = "Event",
-                    Content = $"🚀 Session Started: {sessionId} with {model}",
-                    IsToolCall = true
-                };
-                ChatMessages.Add(initMessage);
+                // Suppress session start messages - not using session resumption
+                _consoleLogger.LogInfo($"Session started: {eventData}", LogSource.Chat);
                 break;
 
             case "result":
-                var resultParts2 = eventData.Split('|', 2);
-                var status = resultParts2.Length > 0 ? resultParts2[0] : "unknown";
-                var stats = resultParts2.Length > 1 ? resultParts2[1] : "{}";
-                var resultMessage = new ChatMessage
-                {
-                    Role = "Event",
-                    Content = $"🏁 Session Ended: {status}",
-                    IsToolCall = true
-                };
-                ChatMessages.Add(resultMessage);
+                // Suppress session end messages - not using session resumption
+                _consoleLogger.LogInfo($"Session ended: {eventData}", LogSource.Chat);
                 break;
 
             default:
                 var unknownMessage = new ChatMessage
                 {
-                    Role = "Event",
+                    Role = "System",
                     Content = $"📝 Event: {eventType} - {eventData}",
                     IsToolCall = true
                 };
@@ -489,6 +462,7 @@ public class ChatViewModel : ViewModelBase
             _totalTokens = 0;
             _totalCost = 0.0;
             _currentSessionId = string.Empty;
+            _config.CurrentGeminiSessionId = string.Empty; // End session on clear
             OnPropertyChanged(nameof(TokenDisplay));
             OnPropertyChanged(nameof(CurrentSessionId));
         }

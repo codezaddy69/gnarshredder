@@ -91,6 +91,11 @@ public class MainViewModel : INotifyPropertyChanged
     public string ActiveEngineDisplay =>
         $"{_config.SelectedEngine}: {_dualCliManager.ActiveModel}";
 
+    public string ActiveSessionDisplay =>
+        _dualCliManager.IsGeminiActive ?
+            (!string.IsNullOrEmpty(_config.CurrentGeminiSessionId) ? $"Session: {_config.CurrentGeminiSessionId}" : "Session: None") :
+            (!string.IsNullOrEmpty(_config.SessionId) ? $"Session: {_config.SessionId}" : "Session: None");
+
     public double Temperature
     {
         get => _config.Temperature;
@@ -119,6 +124,9 @@ public class MainViewModel : INotifyPropertyChanged
     public MainViewModel(AppConfig? config = null)
     {
         _config = config ?? AppConfig.Load();
+        // Clear session IDs to always start fresh sessions
+        _config.CurrentGeminiSessionId = string.Empty;
+        _config.SessionId = string.Empty;
         ProjectViewModel = new ProjectViewModel(_config);
         System.Console.WriteLine($"[DEBUG] MainViewModel created ProjectViewModel: {ProjectViewModel != null}");
         _dualCliManager = new DualCliManager(_config);
@@ -128,7 +136,7 @@ public class MainViewModel : INotifyPropertyChanged
 
         // Initialize console services first
         _consoleLogger = new ConsoleLogger(ConsoleLog);
-        _cliService = new CliService(_dualCliManager.ActiveCliPath, _dualCliManager.ActiveModel, _config.OutputFormat, _dualCliManager.IsOpencodeActive, _consoleLogger);
+        _cliService = new CliService(_dualCliManager.ActiveCliPath, _dualCliManager.ActiveModel, _config.OutputFormat, _dualCliManager.IsOpencodeActive, _consoleLogger, _config);
         _shellManager = new BackgroundShellManager(entry => _consoleLogger.LogEntry(entry), _config.ProjectDirectory);
 
         System.Console.WriteLine($"[DEBUG] MainViewModel creating OptionsViewModel with config.ProjectDirectory: '{_config.ProjectDirectory}'");
@@ -164,7 +172,7 @@ public class MainViewModel : INotifyPropertyChanged
 
     private void UpdateCliService()
     {
-        _cliService = new CliService(_dualCliManager.ActiveCliPath, _dualCliManager.ActiveModel, _config.OutputFormat, _dualCliManager.IsOpencodeActive, _consoleLogger);
+        _cliService = new CliService(_dualCliManager.ActiveCliPath, _dualCliManager.ActiveModel, _config.OutputFormat, _dualCliManager.IsOpencodeActive, _consoleLogger, _config);
         OnPropertyChanged(nameof(ActiveEngineDisplay));
     }
 

@@ -252,12 +252,22 @@
                                        Foreground="{StaticResource AccentBrush}"
                                        VerticalAlignment="Center" />
 
-                             <TextBlock Text="{Binding ChatViewModel.CurrentSessionId, StringFormat='Session: {0}'}"
-                                       FontSize="11"
-                                       Foreground="{StaticResource TextDimBrush}"
-                                       VerticalAlignment="Center"
-                                       Margin="15,0,0,0"
-                                        Visibility="{Binding ChatViewModel.CurrentSessionId, Converter={StaticResource StringToVisibilityConverter}}" />
+                               <!-- Active Session ID Display -->
+                               <TextBlock Text="{Binding ActiveSessionDisplay}"
+                                          FontSize="11"
+                                          VerticalAlignment="Center"
+                                          Margin="15,0,0,0">
+                                   <TextBlock.Style>
+                                       <Style TargetType="TextBlock">
+                                           <Setter Property="Foreground" Value="Green" />
+                                           <Style.Triggers>
+                                               <DataTrigger Binding="{Binding Config.SelectedEngine}" Value="Opencode">
+                                                   <Setter Property="Foreground" Value="Blue" />
+                                               </DataTrigger>
+                                           </Style.Triggers>
+                                       </Style>
+                                   </TextBlock.Style>
+                               </TextBlock>
                         </StackPanel>
 
                         <!-- Center: Processing indicator or metadata -->
