@@ -33,23 +33,69 @@ public class RoleToTextBrushConverter : IMultiValueConverter
 {
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
-        if (values.Length < 2) return new SolidColorBrush(System.Windows.Media.Colors.White);
+        if (values.Length < 2)
+        {
+            System.Diagnostics.Debug.WriteLine($"RoleToTextBrushConverter: Not enough values ({values.Length})");
+            return new SolidColorBrush(System.Windows.Media.Colors.White);
+        }
 
         var role = values[0]?.ToString();
         var config = values[1] as AppConfig;
 
-        if (config == null) return new SolidColorBrush(System.Windows.Media.Colors.White);
+        System.Diagnostics.Debug.WriteLine($"RoleToTextBrushConverter: role='{role}', config={config != null}");
 
-        return role switch
+        if (config == null)
         {
-            "User" => new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(config.UserTextColor)),
-            "Assistant" => new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(config.AiTextColor)),
-            "System" => new SolidColorBrush(System.Windows.Media.Colors.White),
-            _ => new SolidColorBrush(System.Windows.Media.Colors.White)
-        };
+            System.Diagnostics.Debug.WriteLine("RoleToTextBrushConverter: Config is null");
+            return new SolidColorBrush(System.Windows.Media.Colors.White);
+        }
+
+        try
+        {
+            var color = role switch
+            {
+                "User" => new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(config.UserTextColor)),
+                "Assistant" => new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(config.AiTextColor)),
+                "System" => new SolidColorBrush(System.Windows.Media.Colors.White),
+                _ => new SolidColorBrush(System.Windows.Media.Colors.White)
+            };
+
+            System.Diagnostics.Debug.WriteLine($"RoleToTextBrushConverter: Returning color for role '{role}'");
+            return color;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"RoleToTextBrushConverter: Error converting color: {ex.Message}");
+            return new SolidColorBrush(System.Windows.Media.Colors.White);
+        }
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
+    {
+        throw new NotImplementedException();
+    }
+}
+
+public class SystemMessageSummaryConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var content = value?.ToString() ?? "";
+        // Extract summary from tool call format
+        if (content.StartsWith("⚙️ Tool:"))
+        {
+            var parts = content.Split('|');
+            if (parts.Length > 0)
+            {
+                var toolName = parts[0].Replace("⚙️ Tool:", "").Trim();
+                return $"⚙️ {toolName}";
+            }
+        }
+        // For other system messages, truncate if too long
+        return content.Length > 50 ? content.Substring(0, 47) + "..." : content;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
     {
         throw new NotImplementedException();
     }

@@ -164,28 +164,35 @@ public class ChatViewModel : ViewModelBase
                     lastMessage.Content = response.Content;
                     lastMessage.IsStreaming = false;
                     lastMessage.IsError = response.IsError;
-                    lastMessage.IsToolCall = response.Content.Contains("?? Tool:");
+                    // Tool calls are handled as separate messages, no need to detect here
 
                 }
                 else
                 {
-                    response.IsToolCall = response.Content.Contains("?? Tool:");
+                    // Tool calls are handled as separate messages, no need to detect here
                     ChatMessages.Add(response);
 
                 }
 
-// Update metadata from response
+                // Update metadata from response
                 if (!string.IsNullOrEmpty(response.SessionId))
                 {
                     CurrentSessionId = response.SessionId;
-                    _config.CurrentGeminiSessionId = response.SessionId;
-
+                    if (_dualCliManager.IsGeminiActive)
+                    {
+                        _config.CurrentGeminiSessionId = response.SessionId;
+                        _consoleLogger.LogInfo($"Updated Gemini session ID: {response.SessionId}", LogSource.Chat);
+                    }
+                    else
+                    {
+                        _config.SessionId = response.SessionId;
+                        _consoleLogger.LogInfo($"Updated OpenCode session ID: {response.SessionId}", LogSource.Chat);
+                    }
                 }
 
                 System.Console.WriteLine($"[{DateTime.Now:O}] [Session: {_config.SessionId}] [Engine: {_config.SelectedEngine}] [Model: {_dualCliManager.ActiveModel}] [Tokens: {response.TokenCount ?? 0}] [Cost: {response.Cost ?? 0:C}] Response: {response.Content.Substring(0, Math.Min(100, response.Content.Length))}...");
 
-                // Token updates now handled by background API call
-                _backgroundTaskService.EnqueueTask(async () => await UpdateSessionStatsAsync());
+                // Token updates handled by parsing CLI events
 
                 OnPropertyChanged(nameof(ChatMessages));
 
@@ -193,9 +200,16 @@ public class ChatViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
-            // User cancelled or timeout
-
+            // User cancelled or timeout - show user-friendly message
             AppConfig.Log("Operation cancelled");
+            var timeoutMessage = new ChatMessage
+            {
+                Role = "System",
+                Content = "❌ Request timed out after 5 minutes or was cancelled. For complex queries with multiple tool calls, try breaking them into smaller parts.",
+                IsError = true,
+                Timestamp = DateTime.UtcNow
+            };
+            ChatMessages.Add(timeoutMessage);
         }
         catch (Exception ex)
         {
@@ -404,8 +418,42 @@ public class ChatViewModel : ViewModelBase
                 _consoleLogger.LogInfo($"Session started: {eventData}", LogSource.Chat);
                 break;
 
+            case "thinking":
+                // Create thinking message as system message (no bubble styling)
+                var thinkingMessage = new ChatMessage
+                {
+                    Role = "System",  // No bubble styling - stays visible
+                    Content = $"💭 Thinking...\n{eventData}",
+                    IsThinking = true,  // Custom flag for UI
+                    Timestamp = DateTime.UtcNow
+                };
+                ChatMessages.Add(thinkingMessage);
+                break;
+
             case "result":
-                // Suppress session end messages - not using session resumption
+                // Parse token information from result events
+                try
+                {
+                    var resultJson = JsonSerializer.Deserialize<JsonElement>(eventData);
+                    if (resultJson.TryGetProperty("tokens", out var tokensElement))
+                    {
+                        var inputTokens = tokensElement.TryGetProperty("input", out var input) ? input.GetInt32() : 0;
+                        var outputTokens = tokensElement.TryGetProperty("output", out var output) ? output.GetInt32() : 0;
+                        var reasoningTokens = tokensElement.TryGetProperty("reasoning", out var reasoning) ? reasoning.GetInt32() : 0;
+
+                        // Update total tokens (accumulate across session)
+                        _totalTokens = inputTokens + outputTokens + reasoningTokens;
+
+                        // Calculate cost (rough estimate: $0.0001 per token)
+                        _totalCost = _totalTokens * 0.0001;
+
+                        OnPropertyChanged(nameof(TokenDisplay));
+                    }
+                }
+                catch (JsonException ex)
+                {
+                    _consoleLogger.LogWarning($"Failed to parse token data from result event: {ex.Message}", LogSource.Chat);
+                }
                 _consoleLogger.LogInfo($"Session ended: {eventData}", LogSource.Chat);
                 break;
 
@@ -555,64 +603,11 @@ RECENT: [last 2-3 exchanges]";
         }
     }
 
-    private async Task UpdateSessionStatsAsync()
-    {
-        if (string.IsNullOrEmpty(_currentSessionId))
-        {
-            return;
-        }
-
-        try
-        {
-            using var client = new HttpClient();
-            var response = await client.GetAsync($"http://localhost:4096/session/{_currentSessionId}");
-
-            if (response.IsSuccessStatusCode)
-            {
-                var json = await response.Content.ReadAsStringAsync();
-
-                var stats = JsonSerializer.Deserialize<SessionStats>(json);
-                if (stats?.Cost != null)
-                {
-                    var newTokens = stats.Cost.InputTokens + stats.Cost.OutputTokens;
-                    var newCost = stats.Cost.EstimatedCost;
-
-                    TotalTokens = newTokens;
-                    TotalCost = newCost;
-                }
-                else
-                {
-
-                }
-            }
-            else
-            {
-
-            }
-        }
-        catch
-        {
-
-        }
-    }
-
     private void OnConfigPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AppConfig.SessionId))
         {
             _cliService.SessionId = _config.SessionId;
         }
-    }
-
-    private class SessionStats
-    {
-        public CostInfo? Cost { get; set; }
-    }
-
-    private class CostInfo
-    {
-        public int InputTokens { get; set; }
-        public int OutputTokens { get; set; }
-        public double EstimatedCost { get; set; }
     }
 }

@@ -80,36 +80,100 @@
                                              </MultiBinding>
                                          </TextBlock.Text>
                                      </TextBlock>
-                                     <!-- Message content as TextBox (for copy functionality) -->
-                                      <TextBox Text="{Binding Content, Mode=OneWay}"
-                                               TextWrapping="Wrap"
-                                               Margin="0,5,0,0"
-                                               IsReadOnly="True"
-                                               BorderThickness="0"
-                                               Background="Transparent"
-                                               Padding="0"
-                                               Focusable="True"
-                                               IsHitTestVisible="True"
-                                               SelectionBrush="{StaticResource AccentBrush}"
-                                               CaretBrush="Transparent">
-                                         <TextBox.Foreground>
-                                           <MultiBinding Converter="{StaticResource RoleToTextBrushConverter}">
-                                             <Binding Path="Role" />
-                                             <Binding Path="DataContext.Config" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                           </MultiBinding>
-                                         </TextBox.Foreground>
-                                         <TextBox.FontFamily>
-                                           <Binding Path="DataContext.Config.ChatFontFamily" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                         </TextBox.FontFamily>
-                                         <TextBox.FontSize>
-                                           <Binding Path="DataContext.Config.ChatFontSize" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                         </TextBox.FontSize>
-                                         <TextBox.ContextMenu>
-                                             <ContextMenu>
-                                                 <MenuItem Header="Copy" Command="ApplicationCommands.Copy" />
-                                             </ContextMenu>
-                                         </TextBox.ContextMenu>
-                                     </TextBox>
+                                      <!-- Message content as TextBox (for copy functionality) -->
+                                       <TextBox x:Name="MessageTextBox"
+                                                Text="{Binding Content, Mode=OneWay}"
+                                                TextWrapping="Wrap"
+                                                Margin="0,5,0,0"
+                                                IsReadOnly="True"
+                                                BorderThickness="0"
+                                                Background="Transparent"
+                                                Padding="0"
+                                                Focusable="True"
+                                                IsHitTestVisible="True"
+                                                SelectionBrush="{StaticResource AccentBrush}"
+                                                CaretBrush="Transparent"
+                                                Visibility="Visible">
+                                          <TextBox.Foreground>
+                                            <MultiBinding Converter="{StaticResource RoleToTextBrushConverter}">
+                                              <Binding Path="Role" />
+                                              <Binding Path="DataContext.Config" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            </MultiBinding>
+                                          </TextBox.Foreground>
+                                          <TextBox.FontFamily>
+                                            <Binding Path="DataContext.Config.ChatFontFamily" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                          </TextBox.FontFamily>
+                                          <TextBox.FontSize>
+                                            <Binding Path="DataContext.Config.ChatFontSize" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                          </TextBox.FontSize>
+                                          <TextBox.ContextMenu>
+                                              <ContextMenu>
+                                                  <MenuItem Header="Copy" Command="ApplicationCommands.Copy" />
+                                              </ContextMenu>
+                                          </TextBox.ContextMenu>
+                                      </TextBox>
+
+                                      <!-- Expandable system message -->
+                                      <Expander x:Name="SystemExpander"
+                                                Style="{StaticResource SystemMessageExpanderStyle}"
+                                                IsExpanded="False"
+                                                Visibility="Collapsed">
+                                          <Expander.Header>
+                                              <TextBlock Text="{Binding Content, Converter={StaticResource SystemMessageSummaryConverter}}"
+                                                         FontWeight="SemiBold"
+                                                         Foreground="{StaticResource TextBrush}"
+                                                         FontFamily="Segoe UI"
+                                                         FontSize="12" />
+                                          </Expander.Header>
+                                          <TextBox Text="{Binding Content, Mode=OneWay}"
+                                                   TextWrapping="Wrap"
+                                                   IsReadOnly="True"
+                                                   BorderThickness="0"
+                                                   Background="Transparent"
+                                                   Padding="0"
+                                                   Focusable="True"
+                                                   IsHitTestVisible="True"
+                                                   SelectionBrush="{StaticResource AccentBrush}"
+                                                   CaretBrush="Transparent">
+                                              <TextBox.Foreground>
+                                                <MultiBinding Converter="{StaticResource RoleToTextBrushConverter}">
+                                                  <Binding Path="Role" />
+                                                  <Binding Path="DataContext.Config" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                                </MultiBinding>
+                                              </TextBox.Foreground>
+                                              <TextBox.FontFamily>
+                                                <Binding Path="DataContext.Config.ChatFontFamily" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                              </TextBox.FontFamily>
+                                              <TextBox.FontSize>
+                                                <Binding Path="DataContext.Config.ChatFontSize" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                              </TextBox.FontSize>
+                                              <TextBox.ContextMenu>
+                                                  <ContextMenu>
+                                                      <MenuItem Header="Copy" Command="ApplicationCommands.Copy" />
+                                                  </ContextMenu>
+                                              </TextBox.ContextMenu>
+                                          </TextBox>
+                                      </Expander>
+
+                                      <!-- Expandable thinking message -->
+                                      <Expander x:Name="ThinkingExpander"
+                                                Style="{StaticResource ThinkingBubbleExpanderStyle}"
+                                                IsExpanded="False"
+                                                Visibility="Collapsed">
+                                          <Expander.Header>
+                                              <TextBlock Text="💭 Thinking..."
+                                                         FontWeight="SemiBold"
+                                                         Foreground="{StaticResource TextBrush}"
+                                                         FontFamily="Segoe UI"
+                                                         FontSize="12" />
+                                          </Expander.Header>
+                                          <TextBlock Text="{Binding Content, StringFormat='{}{0}'}"
+                                                     TextWrapping="Wrap"
+                                                     Foreground="{StaticResource TextBrush}"
+                                                     FontFamily="Segoe UI"
+                                                     FontSize="12"
+                                                     Margin="0,8,0,0" />
+                                      </Expander>
 
                                     <!-- Streaming cursor as separate element -->
                                     <TextBlock Text="▊"
@@ -136,15 +200,26 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                     <TextBlock Text="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss}'}"
-                                                FontFamily="Segoe UI"
-                                                FontSize="10"
-                                                Foreground="{StaticResource TextBrush}"
-                                                Opacity="0.6"
-                                                Visibility="{Binding DataContext.Config.ShowTimestamps, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
+                                      <TextBlock Text="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss}'}"
+                                                 FontFamily="Segoe UI"
+                                                 FontSize="10"
+                                                 Foreground="{StaticResource TextBrush}"
+                                                 Opacity="0.6"
+                                                 Visibility="{Binding DataContext.Config.ShowTimestamps, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                 </StackPanel>
+                             </Border>
+
+                             <DataTemplate.Triggers>
+                                 <DataTrigger Binding="{Binding Role}" Value="System">
+                                     <Setter TargetName="MessageTextBox" Property="Visibility" Value="Collapsed" />
+                                     <Setter TargetName="SystemExpander" Property="Visibility" Value="Visible" />
+                                 </DataTrigger>
+                                 <DataTrigger Binding="{Binding IsThinking}" Value="True">
+                                     <Setter TargetName="MessageTextBox" Property="Visibility" Value="Collapsed" />
+                                     <Setter TargetName="ThinkingExpander" Property="Visibility" Value="Visible" />
+                                 </DataTrigger>
+                             </DataTemplate.Triggers>
+                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>

@@ -124,9 +124,8 @@ public class MainViewModel : INotifyPropertyChanged
     public MainViewModel(AppConfig? config = null)
     {
         _config = config ?? AppConfig.Load();
-        // Clear session IDs to always start fresh sessions
-        _config.CurrentGeminiSessionId = string.Empty;
-        _config.SessionId = string.Empty;
+        // Note: Session IDs are no longer cleared on startup
+        // They will be set by CLI providers during operation
         ProjectViewModel = new ProjectViewModel(_config);
         System.Console.WriteLine($"[DEBUG] MainViewModel created ProjectViewModel: {ProjectViewModel != null}");
         _dualCliManager = new DualCliManager(_config);
@@ -153,6 +152,13 @@ public class MainViewModel : INotifyPropertyChanged
         {
             System.Console.WriteLine($"[DEBUG] MainViewModel config PropertyChanged: {e.PropertyName}");
             UpdateCliService();
+
+            // Notify when session IDs change to update status bar
+            if (e.PropertyName == nameof(AppConfig.CurrentGeminiSessionId) ||
+                e.PropertyName == nameof(AppConfig.SessionId))
+            {
+                OnPropertyChanged(nameof(ActiveSessionDisplay));
+            }
 
             // Update shell manager working directory if project directory changed
             if (e.PropertyName == nameof(AppConfig.ProjectDirectory))

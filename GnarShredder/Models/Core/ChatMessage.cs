@@ -41,6 +41,7 @@ public class ChatMessage : INotifyPropertyChanged
     }
 
     public bool IsError { get; set; }
+    public bool IsThinking { get; set; }
 
     // Tool call tracking properties
     public bool IsToolCall { get; set; }

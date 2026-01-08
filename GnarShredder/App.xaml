@@ -58,6 +58,7 @@
             <converters:RoleToBrushConverter x:Key="RoleToBrushConverter" />
             <converters:RoleToTextBrushConverter x:Key="RoleToTextBrushConverter" />
             <converters:RoleDisplayConverter x:Key="RoleDisplayConverter" />
+            <converters:SystemMessageSummaryConverter x:Key="SystemMessageSummaryConverter" />
             <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
             <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
             <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter" />
@@ -186,6 +187,37 @@
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
+            </Style>
+
+            <Style x:Key="SystemMessageExpanderStyle" TargetType="Expander">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="0,2" />
+                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                <Style.Triggers>
+                    <Trigger Property="IsExpanded" Value="True">
+                        <Setter Property="Background" Value="{StaticResource SecondaryBrush}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="BorderBrush" Value="{StaticResource TextDimBrush}" />
+                        <Setter Property="Padding" Value="8" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+            <Style x:Key="ThinkingBubbleExpanderStyle" TargetType="Expander">
+                <Setter Property="Background" Value="{StaticResource SecondaryBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderBrush" Value="{StaticResource TextDimBrush}" />
+                <Setter Property="Padding" Value="12" />
+                <Setter Property="Margin" Value="0,5" />
+                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                <Style.Triggers>
+                    <Trigger Property="IsExpanded" Value="True">
+                        <Setter Property="Background" Value="{StaticResource PrimaryBrush}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                    </Trigger>
+                </Style.Triggers>
             </Style>
         </ResourceDictionary>
     </Application.Resources>

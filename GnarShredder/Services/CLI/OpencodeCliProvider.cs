@@ -121,14 +121,22 @@ public class OpencodeCliProvider : ICliProvider
                             }
                             break;
 
-                          case "step_start":
-                              // Tool call start - log in chat
-                              _logger.LogInfo($"OpenCode tool start event: {eventType}", LogSource.AI);
-                              // Extract tool info if available
-                              var toolData = ParseToolCall(jsonEvent);
-                              onStreamEvent?.Invoke($"⚙️ Tool: {toolData.name}|{toolData.args}|{toolData.id}");
-                              _logger.LogInfo($"Tool call: {toolData.name}", LogSource.AI);
-                              break;
+                            case "step_start":
+                                // Thinking step - show as special thinking event
+                                _logger.LogInfo($"OpenCode thinking step started: {eventType}", LogSource.AI);
+                                onStreamEvent?.Invoke("EVENT:thinking|AI is processing your request...");
+                                break;
+
+                            case "tool.execute":
+                            case "tool_use":
+                                // Actual tool execution
+                                _logger.LogInfo($"OpenCode tool execution: {eventType}", LogSource.AI);
+                                _logger.LogInfo($"Raw tool event JSON: {args.Data}", LogSource.AI);
+                                var toolData = ParseToolCall(jsonEvent);
+                                var prettyArgs = PrettyPrintJson(toolData.args);
+                                onStreamEvent?.Invoke($"⚙️ Tool: {toolData.name}|{prettyArgs}|{toolData.id}");
+                                _logger.LogInfo($"Tool call parsed: name='{toolData.name}', args='{toolData.args}', id='{toolData.id}'", LogSource.AI);
+                                break;
 
                          case "step_finish":
                              // Capture token usage and cost
@@ -205,7 +213,7 @@ public class OpencodeCliProvider : ICliProvider
         {
             // Create linked cancellation token with timeout
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(60)); // 60 second timeout
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(_config.CliTimeoutSeconds)); // Configurable timeout
 
             await process.WaitForExitAsync(timeoutCts.Token);
         }
@@ -274,19 +282,75 @@ public class OpencodeCliProvider : ICliProvider
         var args = "{}";
         var id = Guid.NewGuid().ToString();
 
+        _logger.LogInfo($"Parsing OpenCode tool call JSON: {jsonEvent.GetRawText()}", LogSource.AI);
+
         if (jsonEvent.TryGetProperty("part", out var part))
         {
-            if (part.TryGetProperty("name", out var nameProp))
-                name = nameProp.GetString() ?? "unknown";
+            _logger.LogInfo("Found 'part' object in tool event", LogSource.AI);
 
-            // OpenCode might have arguments in a different structure
-            if (part.TryGetProperty("arguments", out var argsProp))
-                args = argsProp.GetRawText();
-            else if (part.TryGetProperty("args", out var argsAltProp))
-                args = argsAltProp.GetRawText();
+            // Tool name is in part.tool
+            if (part.TryGetProperty("tool", out var toolProp))
+            {
+                name = toolProp.GetString() ?? "unknown";
+                _logger.LogInfo($"Found tool name in part.tool: '{name}'", LogSource.AI);
+            }
+            else
+            {
+                _logger.LogWarning("Could not find 'tool' property in part object", LogSource.AI);
+            }
+
+            // Parameters are in part.state.input
+            if (part.TryGetProperty("state", out var stateProp) &&
+                stateProp.ValueKind == JsonValueKind.Object &&
+                stateProp.TryGetProperty("input", out var inputProp))
+            {
+                args = inputProp.GetRawText();
+                _logger.LogInfo($"Found parameters in part.state.input: {args}", LogSource.AI);
+            }
+            else
+            {
+                _logger.LogWarning("Could not find 'state.input' in part object", LogSource.AI);
+            }
+
+            // Tool ID is in part.callID
+            if (part.TryGetProperty("callID", out var callIdProp))
+            {
+                id = callIdProp.GetString() ?? Guid.NewGuid().ToString();
+                _logger.LogInfo($"Found call ID in part.callID: '{id}'", LogSource.AI);
+            }
+            else
+            {
+                _logger.LogWarning("Could not find 'callID' in part object", LogSource.AI);
+            }
+        }
+        else
+        {
+            _logger.LogWarning("No 'part' object found in tool event JSON", LogSource.AI);
         }
 
+        _logger.LogInfo($"Final parsed OpenCode tool call: name='{name}', args='{args}', id='{id}'", LogSource.AI);
+
         return (name, args, id);
+    }
+
+    private static string PrettyPrintJson(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json) || json == "{}")
+            return "{}";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return JsonSerializer.Serialize(doc.RootElement, new JsonSerializerOptions
+            {
+                WriteIndented = true
+            });
+        }
+        catch
+        {
+            // If parsing fails, return as-is
+            return json;
+        }
     }
 
     private static string EscapeArg(string arg)

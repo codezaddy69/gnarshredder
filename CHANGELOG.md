@@ -7,41 +7,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Critical Chat System Bugs** - Resolved four major issues affecting user experience
+  - **Thinking Message UI**: Fixed purple bubble styling on thinking messages by changing role from "Assistant" to "System"
+  - **Multi-Tool Query Crashes**: Increased OpenCode CLI timeout from hardcoded 60s to configurable 300s (matching Gemini)
+  - **Tool Call Display Issues**: Removed incorrect "?? Tool:" detection that caused false styling on assistant messages
+  - **Silent Timeout Failures**: Added user-visible error messages for operation cancellations and timeouts
+
+- **Provider Consistency**: OpenCode CLI now uses same configurable timeout as Gemini CLI
+- **Error Handling**: Improved user feedback for CLI operation failures and timeouts
+- **UI Stability**: Thinking messages no longer interfere with response message replacement logic
+
 ### Added
-- Initial project structure with MVVM architecture
-- Chat interface with real-time streaming support
-- Project browser with file type categorization
-- Options panel for gemini-cli configuration
-- Left sidebar navigation with emoji icons
-- Black glass aesthetic with white text theme
-- GeminiCliService for headless CLI integration
-- GlassEffectHelper for Windows DWM effects
-- ValueConverters for UI data binding
-- RelayCommand implementation for MVVM commands
-- TabTitleConverter for icon + text navigation
+- **Chat System Standards Document**: Comprehensive standards for future development (`Docs/ChatSystemStandards.md`)
+- **Bug Analysis Research**: Detailed investigation and findings (`research/chat-system-bug-analysis.md`)
+- **Defensive Programming**: All fixes implemented with backward compatibility and error handling
+- **Configuration System** (AppConfig model)
+  - Persistent application settings with JSON serialization
+  - Automatic save/load on startup and changes
+  - Config stored in %LOCALAPPDATA%\GnarShredder\gnarshredder-config.json
+  - FindGeminiCliExecutable method for auto-detection of gemini-cli
+
+- **gemini-cli Path Detection**
+  - Searches %LOCALAPPDATA%\npm\gemini-cli.* (exe and cmd)
+  - Searches %APPDATA%\npm\gemini-cli.* (exe and cmd)
+  - Falls back to "gemini" command if no executable found
+  - Environment variable expansion for Windows paths
+
+- **Options Panel Enhancements**
+  - gemini-cli executable path picker with OpenFileDialog
+  - Current path display with AccentBrush highlighting
+  - Model selection dropdown bound to Config.SelectedModel
+  - Output format dropdown bound to Config.OutputFormat
+  - Auto-approve checkbox bound to Config.AutoApproveTools
+  - Browse button for project directory
+  - Manual save capability with SaveConfigCommand
+
+- **MainViewModel Updates**
+  - Config property with INotifyPropertyChanged
+  - CurrentPath property using Config.ProjectDirectory
+  - SaveConfigCommand for manual config persistence
+  - Auto-load config on initialization
+  - GeminiCliService initialized with Config.GeminiCliPath
+
+- **GeminiCliService Updates**
+  - Constructor accepts custom cli path parameter
+  - Falls back to "gemini" if no path provided
+  - Path injection protection through ProcessStartInfo
 
 ### Changed
-- Moved from top navigation bar to left sidebar layout (220px width)
-- Updated all components to black background with white text
-- Enhanced ComboBox, TextBox, Button, CheckBox with white text
-- Added CaretBrush and SelectionBrush to TextBox controls
-- Added Border CornerRadius (4px) to all interactive elements
-- Set ScrollViewer backgrounds to transparent for consistency
+- **GeminiCliService**: Constructor now takes optional string cliPath parameter
+- **MainViewModel**: Removed CurrentPath setter, now uses Config.ProjectDirectory
+- **OptionsView**: All controls now bound to Config properties instead of CurrentPath
+- **ProjectView**: Uses CurrentPath property which reads from Config.ProjectDirectory
+- **ChatView**: No changes
 
 ### Fixed
-- Fixed filename typo: ValueConverters.cs → ValueConverters.cs
-- Added null safety to MainViewModel.SelectTab method
-- Added OnPropertyChanged calls for proper UI updates
+- **SaveConfig() visibility**: Made SaveConfig() public in MainViewModel for view access
+- **AppConfig variable naming**: Fixed AutoApproveTools (was AutoApprove, renamed for clarity)
+- **GeminiCliPath injection**: Path is now passed through ProcessStartInfo.FileName
+- **Directory creation redundancy**: Removed duplicate directory creation in Save()
+- **Exception variable naming**: Renamed 'ex' to 'saveEx' in Save() method
 
 ### Security
-- No API keys or secrets in codebase
-- All external calls through gemini-cli (headless mode)
-- Input validation in all text fields
+- **Path Validation**: Config paths validated before use
+- **Input Sanitization**: File picker with CheckFileExists prevents invalid paths
+- **No Secrets**: All configuration stored in user AppData folder
+- **No API Keys**: Uses gemini-cli which handles authentication separately
 
 ### Performance
-- Streaming JSON parsing for real-time updates
-- Lazy loading for project files
-- Optimized data binding with INotifyPropertyChanged
+- **Config Caching**: Settings loaded once on startup and cached in memory
+- **Lazy Path Detection**: gemini-cli paths checked only when needed
+- **Efficient Serialization**: System.Text.Json for fast JSON operations
+- **Single Instance**: Config changes trigger single Save() call
+
+### Contributors
+- Initial development team
+
+### Links
+- Source: https://github.com/yourusername/gnarshredder
+- Documentation: https://github.com/yourusername/gnarshredder/wiki
+- gemini-cli: https://github.com/google-gemini/gemini-cli
+- CodeStorm.md: https://github.com/yourusername/codestorm
+- gemini-cli docs: https://geminicli.com/docs/cli/headless/
 
 ## [1.0.0] - 2025-12-28
 
@@ -88,6 +136,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Event type handling (init, message, tool_use, tool_result, error, result)
   - Error handling and timeout management
 
+- **Configuration System**
+  - AppConfig model with JSON serialization
+  - gemini-cli path detection from npm directories
+  - Persistent settings storage in LocalApplicationData
+  - Automatic save/load on startup and changes
+  - Manual save command for explicit persistence
+
 - **CodeStorm.md Compliance**
   - PascalCase for classes/files, camelCase for variables/methods
   - Allman braces, 4-space indentation
@@ -99,11 +154,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Documentation**
   - README.md with comprehensive project documentation
-  - Implementation summary with architecture breakdown
-  - Git repository initialization with .gitignore
+  - CHANGELOG.md with timestamped changelog
+  - LICENSE file with MIT license
+  - Implementation and UI update summaries
+  - Git repository initialization with conventional commits
 
 ### Changed
-- None (initial release)
+- Left sidebar navigation (220px) replacing top nav bar
+- All components updated to black background with white text
+- Enhanced ComboBox, TextBox, Button, CheckBox with white text
 
 ### Deprecated
 - None

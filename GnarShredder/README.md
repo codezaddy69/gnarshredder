@@ -2,7 +2,7 @@
 
 A modern WPF UI for dual-CLI (Gemini + OpenCode) with black glass aesthetics, built on .NET 10.
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.0.1-blue.svg)
 ![Framework](https://img.shields.io/badge/.NET-10.0-purple.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
@@ -43,6 +43,13 @@ GnarShredder provides a polished graphical interface for Google's gemini-cli and
 - **Consistent White Text**: High contrast for readability
 - **Accent Colors**: Blue (#0078D4) for highlights and active states
 - **Rounded Corners**: Modern 4px border radius throughout
+
+### Recent Fixes (v1.0.1)
+- **Thinking Message UI**: Fixed purple bubble styling on thinking messages - now display as system messages
+- **Multi-Tool Query Stability**: Increased CLI timeout from 60s to 300s to prevent crashes on complex queries
+- **Tool Call Display**: Removed false styling issues with assistant messages containing tool-related text
+- **Error Handling**: Added user-visible error messages for operation timeouts and cancellations
+- **Provider Consistency**: Both Gemini and OpenCode CLI now use the same configurable timeout settings
 
 ## Requirements
 

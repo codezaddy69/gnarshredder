@@ -65,7 +65,7 @@ public class GeminiCliProvider : ICliProvider
 
                 var responseBuilder = new StringBuilder();
                 var hasError = false;
-                string currentSessionId = null;
+                string currentSessionId = string.Empty;
                 var stderrMessages = new StringBuilder();
 
                 process.OutputDataReceived += (sender, args) =>
@@ -83,6 +83,11 @@ public class GeminiCliProvider : ICliProvider
 
                         if (jsonEvent.TryGetProperty("type", out var typeProperty))
                         {
+                            var eventTypeStr = typeProperty.GetString();
+                            if (eventTypeStr == "tool_use")
+                            {
+                                _logger.LogInfo($"Raw tool event JSON: {args.Data}", LogSource.AI);
+                            }
                     var eventType = typeProperty.GetString();
                     AppConfig.Log($"[Gemini] JSON event type: {eventType}");
 
@@ -285,14 +290,72 @@ public class GeminiCliProvider : ICliProvider
         var args = "{}";
         var id = Guid.NewGuid().ToString();
 
-        if (jsonEvent.TryGetProperty("tool_name", out var nameProp))
-            name = nameProp.GetString() ?? "unknown";
+        var rawJson = jsonEvent.GetRawText();
+        _logger.LogInfo($"Parsing tool call JSON: {rawJson}", LogSource.AI);
 
-        if (jsonEvent.TryGetProperty("parameters", out var argsProp))
-            args = argsProp.GetRawText();
+        // Check if this is OpenCode format (has "part" object)
+        if (jsonEvent.TryGetProperty("part", out var partElement) && partElement.ValueKind == JsonValueKind.Object)
+        {
+            _logger.LogInfo("Detected OpenCode format with 'part' object", LogSource.AI);
+            // OpenCode format
+            var part = partElement;
 
-        if (jsonEvent.TryGetProperty("tool_id", out var idProp))
-            id = idProp.GetString() ?? Guid.NewGuid().ToString();
+            // Tool name is in part.tool
+            if (part.TryGetProperty("tool", out var toolProp))
+            {
+                name = toolProp.GetString() ?? "unknown";
+                _logger.LogInfo($"Found tool name in part.tool: '{name}'", LogSource.AI);
+            }
+            else
+            {
+                _logger.LogWarning("Could not find 'tool' property in part object", LogSource.AI);
+            }
+
+            // Parameters are in part.state.input
+            if (part.TryGetProperty("state", out var stateProp) &&
+                stateProp.ValueKind == JsonValueKind.Object &&
+                stateProp.TryGetProperty("input", out var inputProp))
+            {
+                args = inputProp.GetRawText();
+                _logger.LogInfo($"Found parameters in part.state.input: {args}", LogSource.AI);
+            }
+            else
+            {
+                _logger.LogWarning("Could not find 'state.input' in part object", LogSource.AI);
+            }
+
+            // Tool ID is in part.callID
+            if (part.TryGetProperty("callID", out var callIdProp))
+            {
+                id = callIdProp.GetString() ?? Guid.NewGuid().ToString();
+                _logger.LogInfo($"Found call ID in part.callID: '{id}'", LogSource.AI);
+            }
+            else
+            {
+                _logger.LogWarning("Could not find 'callID' in part object", LogSource.AI);
+            }
+        }
+        else
+        {
+            _logger.LogInfo("No 'part' object found, trying Gemini format", LogSource.AI);
+            // Gemini format (fallback)
+            if (jsonEvent.TryGetProperty("tool_name", out var nameProp))
+                name = nameProp.GetString() ?? "unknown";
+            else if (jsonEvent.TryGetProperty("name", out var nameProp2))
+                name = nameProp2.GetString() ?? "unknown";
+
+            if (jsonEvent.TryGetProperty("parameters", out var argsProp))
+                args = argsProp.GetRawText();
+            else if (jsonEvent.TryGetProperty("args", out var argsProp2))
+                args = argsProp2.GetRawText();
+
+            if (jsonEvent.TryGetProperty("tool_id", out var idProp))
+                id = idProp.GetString() ?? Guid.NewGuid().ToString();
+            else if (jsonEvent.TryGetProperty("id", out var idProp2))
+                id = idProp2.GetString() ?? Guid.NewGuid().ToString();
+        }
+
+        _logger.LogInfo($"Final parsed tool call: name='{name}', args='{args}', id='{id}'", LogSource.AI);
 
         return (name, args, id);
     }

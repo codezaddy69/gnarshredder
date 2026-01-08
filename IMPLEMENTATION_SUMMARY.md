@@ -3,6 +3,21 @@
 ## Project Overview
 GnarShredder is a modern WPF application built on .NET 10 that provides a polished user interface for gemini-cli with a black glass aesthetic.
 
+## Recent Bug Fixes (v1.0.1)
+
+### Critical Issues Resolved
+- **Thinking Message UI Bug**: Fixed purple bubble styling on thinking messages by changing role from "Assistant" to "System"
+- **Multi-Tool Query Crashes**: Increased OpenCode CLI timeout from hardcoded 60s to configurable 300s
+- **Tool Call Display Issues**: Removed incorrect "?? Tool:" detection causing false styling
+- **Silent Timeout Failures**: Added user-visible error messages for operation cancellations
+- **Provider Inconsistency**: OpenCode now uses same configurable timeout as Gemini CLI
+
+### Implementation Details
+- **Defensive Programming**: All fixes maintain backward compatibility
+- **Error Handling**: Improved user feedback for CLI operation failures
+- **Standards Compliance**: Fixes align with ChatSystemStandards.md guidelines
+- **Testing**: Verified fixes work with running application
+
 ## Completed Components
 
 ### 1. Models

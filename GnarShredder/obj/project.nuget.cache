@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "Mfw4kIsG0vI=",
+  "dgSpecHash": "EYCmjX/skJ4=",
   "success": true,
-  "projectFilePath": "C:\\Users\\rogue\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj",
+  "projectFilePath": "C:\\Users\\rogue\\Code\\gnarshredder\\GnarShredder\\GnarShredder.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\rogue\\.nuget\\packages\\avalonedit\\6.3.1.120\\avalonedit.6.3.1.120.nupkg.sha512"
   ],

@@ -1,5 +1,19 @@
 # UI Update Summary: Left Sidebar Navigation with Icons
 
+## Recent UI Fixes (v1.0.1)
+
+### Chat System Improvements
+- **Thinking Messages**: Changed from purple "Assistant" bubbles to transparent system messages
+- **Tool Call Display**: Fixed false styling issues with assistant messages
+- **Error Messages**: Added user-visible error messages for timeouts and cancellations
+- **Message Flow**: Improved separation between thinking indicators and response bubbles
+
+### Technical Details
+- **Role Assignment**: Thinking messages now use `Role = "System"` instead of `"Assistant"`
+- **Styling Logic**: System messages display as expandable, transparent elements
+- **Error Handling**: Clear user feedback instead of silent failures
+- **Consistency**: Both Gemini and OpenCode CLI have consistent timeout behavior
+
 ## Changes Made
 
 ### 1. MainWindow.xaml
