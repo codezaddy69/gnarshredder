@@ -1,0 +1,61 @@
+<UserControl x:Class="GnarShredder.Views.ProjectView"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+              xmlns:local="clr-namespace:GnarShredder.ViewModels"
+              xmlns:avalonedit="http://icsharpcode.net/sharpdevelop/avalonedit"
+              mc:Ignorable="d"
+              d:DesignHeight="450" d:DesignWidth="800">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250" />
+            <ColumnDefinition Width="5" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- File Tree -->
+        <Border Grid.Column="0" Background="DarkGray" CornerRadius="4" Margin="5">
+            <TreeView ItemsSource="{Binding FileTree}" SelectedItemChanged="TreeView_SelectedItemChanged" BorderThickness="0" VirtualizingStackPanel.IsVirtualizing="False">
+                <TreeView.ItemContainerStyle>
+                    <Style TargetType="TreeViewItem">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                    </Style>
+                </TreeView.ItemContainerStyle>
+                <TreeView.ItemTemplate>
+                    <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Visibility="{Binding IsDirectory, Converter={StaticResource BoolToVisibilityConverter}}" Text="📁" FontFamily="Segoe UI Emoji" Foreground="Black" />
+                            <TextBlock Visibility="{Binding IsDirectory, Converter={StaticResource InverseBoolToVisibilityConverter}}" Text="📄" FontFamily="Segoe UI Emoji" Foreground="Black" />
+                            <TextBlock Text="{Binding Name}" Foreground="Black" Margin="5,0,0,0" />
+                        </StackPanel>
+                    </HierarchicalDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+        </Border>
+
+         <!-- Splitter -->
+         <GridSplitter Grid.Column="1" Width="5" Background="{StaticResource AccentBrush}" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" />
+
+        <!-- File Viewer -->
+        <Border Grid.Column="2" Background="#FF1A1A1A" CornerRadius="4" Margin="5">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Buttons -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="5">
+                    <Button Content="Edit" Command="{Binding EditFileCommand}" Style="{StaticResource GlassButtonStyle}" Margin="0,0,5,0" />
+                    <Button Content="Backup" Command="{Binding BackupFileCommand}" Style="{StaticResource GlassButtonStyle}" Margin="0,0,5,0" />
+                    <Button Content="Git Commit" Command="{Binding GitCommitCommand}" Style="{StaticResource GlassButtonStyle}" />
+                </StackPanel>
+
+                <!-- Content -->
+                <avalonedit:TextEditor Grid.Row="1" Document="{Binding TextDocument}" IsReadOnly="True" Background="Transparent" Foreground="White" FontFamily="Consolas" FontSize="12" ShowLineNumbers="True" SyntaxHighlighting="{Binding SyntaxHighlighting}" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

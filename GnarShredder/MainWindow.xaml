@@ -1,0 +1,388 @@
+<Window x:Class="GnarShredder.MainWindow"
+         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+         xmlns:local="clr-namespace:GnarShredder"
+          xmlns:chat="clr-namespace:GnarShredder.Views.Chat"
+          xmlns:console="clr-namespace:GnarShredder.Views.Console"
+           xmlns:project="clr-namespace:GnarShredder.Views"
+          xmlns:options="clr-namespace:GnarShredder.Views.Options"
+          xmlns:history="clr-namespace:GnarShredder.Views"
+         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+         mc:Ignorable="d"
+         Title="GnarShredder" Height="600" Width="900"
+         WindowStyle="SingleBorderWindow"
+         WindowState="Maximized"
+         Icon="pack://application:,,,/assets/shred.png"
+         Loaded="OnWindowLoaded">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="34"
+                           ResizeBorderThickness="5"
+                           GlassFrameThickness="-1"
+                           CornerRadius="0" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Grid Background="{StaticResource PrimaryBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="34" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Custom Title Bar with Warm Ocean Water Gradient -->
+        <Border Grid.Row="0" Grid.ColumnSpan="2"
+                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Offset="0" Color="#87CEEB" />
+                    <GradientStop Offset="1" Color="#0077BE" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <Image Source="pack://application:,,,/assets/shred.png" Width="20" Height="20" Margin="0,0,8,0" />
+                    <TextBlock Text="GnarShredder"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="White"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- Window Control Buttons -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Content="🗕"
+                            Click="MinimizeWindow"
+                            Width="46" Height="34"
+                            Background="Transparent"
+                            Foreground="White"
+                            BorderThickness="0"
+                            FontSize="14"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Cursor="Hand">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#0088DD" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="🗖"
+                            Click="MaximizeWindow"
+                            Width="46" Height="34"
+                            Background="Transparent"
+                            Foreground="White"
+                            BorderThickness="0"
+                            FontSize="14"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Cursor="Hand">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#0088DD" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="✕"
+                            Click="CloseWindow"
+                            Width="46" Height="34"
+                            Background="Transparent"
+                            Foreground="White"
+                            BorderThickness="0"
+                            FontSize="16"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Cursor="Hand">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#E81123" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="0"
+                Background="{StaticResource SecondaryBrush}">
+            <StackPanel>
+                <Border Padding="15,12"
+                        Background="{StaticResource AccentBrush}"
+                        Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="Current Project"
+                                   FontSize="10"
+                                   FontWeight="Normal"
+                                   Foreground="{StaticResource TextBrush}"
+                                   Opacity="0.7"
+                                   TextAlignment="Center"
+                                   Margin="0,0,0,4" />
+                        <TextBlock Text="{Binding Config.ProjectDirectory}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxHeight="40" />
+                    </StackPanel>
+                </Border>
+
+                <Button Content="💬 Chat"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Chat"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+                <Button Content="📁 Project"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Project"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+                <Button Content="⚙️ Options"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Options"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+                <Button Content="🖥️ Console"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Console"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+
+                <Border Height="1"
+                        Background="{StaticResource TextDimBrush}"
+                        Opacity="0.2"
+                        Margin="20,20" />
+
+                <Button Content="📋 History"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="History"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+                <Button Content="⭐ Favorites"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Favorites"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+
+                <Border Height="1"
+                        Background="{StaticResource TextDimBrush}"
+                        Opacity="0.2"
+                        Margin="20,20" />
+
+                <Button Content="🔍 Search"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Search"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="1"
+                BorderThickness="1,0,0,0"
+                BorderBrush="{StaticResource SecondaryBrush}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0"
+                        Background="{StaticResource SecondaryBrush}">
+                    <Grid Margin="12,8">
+                        <Grid.ColumnDefinitions>
+                            <!-- Left side: Metadata -->
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <!-- Right side: Controls -->
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Session ID & Engine/Model -->
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,20,0">
+                            <TextBlock Text="{Binding ActiveEngineDisplay}"
+                                       FontWeight="SemiBold"
+                                       FontSize="14"
+                                       Foreground="{StaticResource AccentBrush}"
+                                       VerticalAlignment="Center" />
+
+                               <!-- Active Session ID Display -->
+                               <TextBlock Text="{Binding ActiveSessionDisplay}"
+                                          FontSize="11"
+                                          VerticalAlignment="Center"
+                                          Margin="15,0,0,0">
+                                   <TextBlock.Style>
+                                       <Style TargetType="TextBlock">
+                                           <Setter Property="Foreground" Value="Green" />
+                                           <Style.Triggers>
+                                               <DataTrigger Binding="{Binding Config.SelectedEngine}" Value="Opencode">
+                                                   <Setter Property="Foreground" Value="Blue" />
+                                               </DataTrigger>
+                                           </Style.Triggers>
+                                       </Style>
+                                   </TextBlock.Style>
+                               </TextBlock>
+                        </StackPanel>
+
+                        <!-- Center: Processing indicator or metadata -->
+                         <Grid Grid.Column="1" HorizontalAlignment="Center">
+                              <!-- Processing indicator (visible when IsProcessing) -->
+                               <ContentControl Content="{Binding ChatViewModel.ProcessingContent}"
+                                               FontSize="12"
+                                               Foreground="{StaticResource AccentBrush}"
+                                               VerticalAlignment="Center"
+                                               Visibility="{Binding ChatViewModel.IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                            <!-- Metadata (visible when NOT processing) -->
+                              <StackPanel Orientation="Horizontal"
+                                         Visibility="{Binding ChatViewModel.IsProcessing, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                  <TextBlock Text="{Binding ChatViewModel.TokenDisplay}"
+                                             FontSize="12"
+                                             Foreground="{StaticResource TextBrush}"
+                                             VerticalAlignment="Center" />
+                             </StackPanel>
+                        </Grid>
+
+                        <!-- Temperature control -->
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="10,0">
+                            <TextBlock Text="Temp:"
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextDimBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,5,0" />
+
+                            <TextBox Text="{Binding Temperature, UpdateSourceTrigger=PropertyChanged}"
+                                     Width="50"
+                                     Padding="4,2"
+                                     FontSize="12"
+                                     Background="{StaticResource PrimaryBrush}"
+                                     Foreground="{StaticResource TextBrush}"
+                                     BorderBrush="{StaticResource TextDimBrush}"
+                                     BorderThickness="1"
+                                     VerticalContentAlignment="Center"
+                                     CaretBrush="{StaticResource TextBrush}" />
+                        </StackPanel>
+
+                        <!-- Copy All button -->
+                        <Button Grid.Column="3"
+                                Content="📋 Copy All"
+                                Command="{Binding CopyAllChatCommand}"
+                                Style="{StaticResource GlassButtonStyle}"
+                                Padding="8,4"
+                                FontSize="12"
+                                Margin="5,0" />
+
+                        <!-- Compact button -->
+                        <Button Grid.Column="4"
+                                Content="🗜️ Compact"
+                                Command="{Binding CompactChatCommand}"
+                                Style="{StaticResource GlassButtonStyle}"
+                                Padding="8,4"
+                                FontSize="12"
+                                Margin="5,0" />
+
+                        <!-- Clear button -->
+                        <Button Grid.Column="5"
+                                Content="🗑️ Clear"
+                                Command="{Binding ClearChatCommand}"
+                                Style="{StaticResource GlassButtonStyle}"
+                                Padding="8,4"
+                                FontSize="12"
+                                Margin="5,0" />
+                    </Grid>
+                </Border>
+
+                <ContentControl Grid.Row="1">
+                    <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedTab}" Value="Chat">
+                                        <Setter Property="Content">
+                                                <Setter.Value>
+                                                            <chat:ChatView DataContext="{Binding ChatViewModel}" />
+                                                        </Setter.Value>
+                                            </Setter>
+                                        </DataTrigger>
+                                    <DataTrigger Binding="{Binding SelectedTab}" Value="Project">
+                                        <Setter Property="Content">
+                                                <Setter.Value>
+                                                            <project:ProjectView DataContext="{Binding ProjectViewModel}" />
+                                                        </Setter.Value>
+                                            </Setter>
+                                        </DataTrigger>
+                                     <DataTrigger Binding="{Binding SelectedTab}" Value="Options">
+                                         <Setter Property="Content">
+                                                 <Setter.Value>
+                                                             <options:OptionsView />
+                                                         </Setter.Value>
+                                             </Setter>
+                                         </DataTrigger>
+                                     <DataTrigger Binding="{Binding SelectedTab}" Value="Console">
+                                         <Setter Property="Content">
+                                                 <Setter.Value>
+                                                             <console:ConsoleView DataContext="{Binding ConsoleViewModel}" />
+                                                         </Setter.Value>
+                                             </Setter>
+                                         </DataTrigger>
+                                     <DataTrigger Binding="{Binding SelectedTab}" Value="History">
+                                         <Setter Property="Content">
+                                                 <Setter.Value>
+                                                             <history:HistoryView DataContext="{Binding HistoryViewModel}" />
+                                                         </Setter.Value>
+                                             </Setter>
+                                         </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                </ContentControl>
+            </Grid>
+        </Border>
+    </Grid>
+
+</Window>
