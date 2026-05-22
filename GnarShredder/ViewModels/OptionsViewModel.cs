@@ -1,33 +1,125 @@
 using System;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using System.Windows.Forms;
-using System.Windows.Media;
+using System.Linq;
+using System.Windows.Input;
+using System.Collections.Generic;
+
 using GnarShredder.Models.Core;
 using GnarShredder.ViewModels.Shared;
+using System.Windows.Forms;
+using OpenAI;
+using OpenAI.Models;
+using GnarShredder.Services.Logging;
+using GnarShredder.Models.Console;
 
 namespace GnarShredder.ViewModels
 {
-    public class OptionsViewModel : ViewModelBase
+public enum ModelSortOption
+{
+    Alphabetical,
+    NewestFirst,
+    Owner
+}
+public class OptionsViewModel : ViewModelBase
     {
         private readonly AppConfig _config;
+        private readonly ConsoleLogger _consoleLogger;
 
-    public OptionsViewModel(AppConfig config)
-    {
-        _config = config;
-        System.Console.WriteLine($"[DEBUG] OptionsViewModel created with config: GeminiCliPath='{_config.GeminiCliPath}', ProjectDirectory='{_config.ProjectDirectory}'");
-    }
-
-        public AppConfig Config
-    {
-        get
+        public OptionsViewModel(AppConfig config, ConsoleLogger consoleLogger)
         {
-            System.Console.WriteLine($"[DEBUG] OptionsViewModel.Config getter called");
-            return _config;
+            try
+            {
+                _config = config ?? throw new ArgumentNullException(nameof(config));
+                _consoleLogger = consoleLogger ?? throw new ArgumentNullException(nameof(consoleLogger));
+                _consoleLogger.LogInfo("OptionsViewModel initialized", LogSource.System);
+                _config.PropertyChanged += Config_PropertyChanged;
+                _consoleLogger.LogInfo("OptionsViewModel: config change handler registered", LogSource.System);
+            }
+            catch (Exception ex)
+            {
+                consoleLogger?.LogError($"OptionsViewModel constructor failed: {ex.Message}", LogSource.System, ex.StackTrace);
+                throw;
+            }
         }
-    }
 
-        // Commands for color picking
+        private async void Config_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            _consoleLogger.LogInfo($"Config changed: {e.PropertyName}", LogSource.System);
+            // Refresh models when provider, API key, or model sort changes
+            if (e.PropertyName == nameof(Config.ProviderName) || e.PropertyName == nameof(Config.NvidiaModelSort) || e.PropertyName == nameof(Config.NvidiaApiKey))
+            {
+                await RefreshModelsAsync();
+            }
+        }
+
+        public AppConfig Config => _config;
+
+        // ==== Model sort handling ==== 
+        public IEnumerable<ModelSortOption> ModelSortOptions => Enum.GetValues(typeof(ModelSortOption)).Cast<ModelSortOption>();
+        public ModelSortOption SelectedModelSort
+        {
+            get => Enum.TryParse<ModelSortOption>(_config.NvidiaModelSort, out var opt) ? opt : ModelSortOption.Alphabetical;
+            set
+            {
+                _config.NvidiaModelSort = value.ToString();
+                OnPropertyChanged(nameof(SelectedModelSort));
+            }
+        }
+
+        // ==== Model list handling ====
+        public ObservableCollection<string> AvailableModels { get; } = new ObservableCollection<string>();
+
+        public void InitializeSelection()
+        {
+            OnPropertyChanged(nameof(Config));
+            _consoleLogger.LogInfo($"Initialized model selection: {_config.NvidiaModel}", LogSource.System);
+        }
+
+        public async System.Threading.Tasks.Task RefreshModelsAsync()
+        {
+            AvailableModels.Clear();
+            if (string.IsNullOrWhiteSpace(_config.NvidiaApiKey))
+            {
+                _consoleLogger.LogWarning("Cannot load models - NVIDIA API key missing", LogSource.System);
+                return;
+            }
+            try
+            {
+                _consoleLogger.LogInfo("Requesting model list from NVIDIA provider", LogSource.System);
+                var clientOptions = new OpenAI.OpenAIClientOptions { Endpoint = new Uri(_config.NvidiaBaseUrl) };
+                var client = new OpenAI.OpenAIClient(new System.ClientModel.ApiKeyCredential(_config.NvidiaApiKey), clientOptions);
+                var response = await client.GetOpenAIModelClient().GetModelsAsync();
+                var max = _config.ModelListCount > 0 ? _config.ModelListCount : 30;
+                var sort = _config.NvidiaModelSort;
+                IEnumerable<OpenAI.Models.OpenAIModel> sorted = response.Value;
+                switch (sort)
+                {
+                    case "NewestFirst":
+                        sorted = sorted.OrderByDescending(m => m.CreatedAt);
+                        break;
+                    case "Owner":
+                        sorted = sorted.OrderBy(m => m.OwnedBy).ThenBy(m => m.Id);
+                        break;
+                    case "Alphabetical":
+                    default:
+                        sorted = sorted.OrderBy(m => m.Id);
+                        break;
+                }
+                foreach (var model in sorted.Take(max))
+                {
+                    AvailableModels.Add(model.Id);
+                }
+                _consoleLogger.LogInfo($"Loaded {AvailableModels.Count} model(s) from NVIDIA", LogSource.System);
+            }
+            catch (Exception ex)
+            {
+                _consoleLogger.LogError($"Failed to load models: {ex.Message}", LogSource.System);
+            }
+        }
+
+        // ==== Color‑picker commands ==== 
         public RelayCommand PickUserBubbleColorCommand => new RelayCommand(PickUserBubbleColor);
         public RelayCommand PickAiBubbleColorCommand => new RelayCommand(PickAiBubbleColor);
         public RelayCommand PickUserTextColorCommand => new RelayCommand(PickUserTextColor);

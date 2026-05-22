@@ -1,47 +1,39 @@
 using System;
-using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using GnarShredder.Models.Core;
 using GnarShredder.Services.Logging;
-using GnarShredder.Models.Console;
-using GnarShredder.Services.CLI;
+using CoreChatMessage = GnarShredder.Models.Core.ChatMessage;
 
+namespace GnarShredder.Services.CLI;
+
+/// <summary>
+/// Thin wrapper around an <see cref="ICliProvider"/> implementation.
+/// The provider does the heavy lifting (HTTP call, streaming, etc.).
+/// </summary>
 public class CliService
 {
     private readonly ICliProvider _provider;
     private readonly ConsoleLogger _logger;
     private readonly AppConfig _config;
 
-    public string SessionId
+    public CliService(ICliProvider provider, ConsoleLogger logger, AppConfig config)
     {
-        get => (_provider as OpencodeCliProvider)?.SessionId ?? string.Empty;
-        set { if (_provider is OpencodeCliProvider op) op.SessionId = value; }
-    }
-
-    public CliService(string cliPath, string model, string outputFormat, bool isOpencode, ConsoleLogger logger, AppConfig config)
-    {
-        if (string.IsNullOrWhiteSpace(cliPath))
-            throw new ArgumentException("CLI path cannot be empty", nameof(cliPath));
-
-        if (!File.Exists(cliPath) && !cliPath.Contains("npx"))
-            throw new InvalidOperationException($"CLI executable not found at path: {cliPath}");
-
+        _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _config = config ?? throw new ArgumentNullException(nameof(config));
-
-        _provider = isOpencode
-            ? new OpencodeCliProvider(cliPath, model, outputFormat, _logger, _config)
-            : new GeminiCliProvider(cliPath, model, outputFormat, _logger, _config);
     }
 
-    public Task<ChatMessage> ExecutePromptAsync(
+    /// <summary>
+    /// Executes a prompt using the underlying provider.
+    /// </summary>
+    public Task<CoreChatMessage> ExecutePromptAsync(
         string prompt,
         string? currentDirectory = null,
         Action<string>? onStreamEvent = null,
         CancellationToken cancellationToken = default)
     {
-#pragma warning disable CS8604 // Possible null reference argument - prompt is validated upstream
-        Console.WriteLine($"[DEBUG] CliService.ExecutePromptAsync called with prompt length: {prompt?.Length}, directory: '{currentDirectory}'");
-        return _provider.ExecuteAsync(prompt, currentDirectory, onStreamEvent, cancellationToken, _logger);
-#pragma warning restore CS8604
+        // Forward directly to the provider – no path validation needed.
+        return _provider.ExecuteAsync(prompt, currentDirectory ?? string.Empty, onStreamEvent, cancellationToken);
     }
 }

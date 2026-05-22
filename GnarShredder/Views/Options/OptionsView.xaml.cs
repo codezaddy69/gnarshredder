@@ -1,6 +1,6 @@
 using System.Windows.Controls;
 using UserControl = System.Windows.Controls.UserControl;
-using Microsoft.Win32;
+using System.Windows.Forms;
 
 namespace GnarShredder.Views.Options;
 
@@ -18,49 +18,60 @@ public partial class OptionsView : UserControl
         System.Console.WriteLine($"[DEBUG] OptionsView DataContext changed from {e.OldValue?.GetType().Name} to {e.NewValue?.GetType().Name}");
     }
 
-    private void OptionsView_Loaded(object sender, System.Windows.RoutedEventArgs e)
-    {
+private async void OptionsView_Loaded(object sender, System.Windows.RoutedEventArgs e)
+{
         System.Console.WriteLine($"[DEBUG] OptionsView loaded, DataContext type: {DataContext?.GetType().Name}");
 
         // DataContext should be MainViewModel (inherited), get OptionsViewModel from it
-        if (DataContext is ViewModels.MainViewModel mainVm)
-        {
-            System.Console.WriteLine($"[DEBUG] Got MainViewModel, setting DataContext to OptionsViewModel");
-            DataContext = mainVm.OptionsViewModel;
-        }
-
-        if (DataContext is ViewModels.OptionsViewModel vm)
-        {
-            System.Console.WriteLine($"[DEBUG] OptionsView DataContext values:");
-            System.Console.WriteLine($"  GeminiCliPath: '{vm.Config.GeminiCliPath}'");
-            System.Console.WriteLine($"  OpencodeCliPath: '{vm.Config.OpencodeCliPath}'");
-            System.Console.WriteLine($"  ProjectDirectory: '{vm.Config.ProjectDirectory}'");
-            System.Console.WriteLine($"  SelectedEngine: '{vm.Config.SelectedEngine}'");
-        }
-        else
-        {
-            System.Console.WriteLine($"[DEBUG] OptionsView DataContext is not OptionsViewModel! Type: {DataContext?.GetType().Name}");
-        }
+if (DataContext is ViewModels.MainViewModel mainVm)
+            {
+                System.Console.WriteLine($"[DEBUG] Got MainViewModel, setting DataContext to OptionsViewModel");
+                DataContext = mainVm.OptionsViewModel;
+                // Load NVIDIA models after DataContext is ready
+                var vm = DataContext as ViewModels.OptionsViewModel;
+                try { vm?.RefreshModelsAsync(); } catch (Exception ex) { System.Console.WriteLine($"[ERROR] RefreshModelsAsync failed: {ex.Message}"); } // fire‑and‑forget
+                // Populate API key in PasswordBox if present
+                if (vm != null)
+                {
+                    ApiKeyBox.Password = vm.Config.NvidiaApiKey ?? string.Empty;
+                }
+            }
+            else if (DataContext is ViewModels.OptionsViewModel)
+            {
+                // Already set correctly
+var vm = DataContext as ViewModels.OptionsViewModel;
+try { vm?.RefreshModelsAsync(); } catch (Exception ex) { System.Console.WriteLine($"[ERROR] RefreshModelsAsync failed: {ex.Message}"); }
+                if (vm != null)
+                {
+                    ApiKeyBox.Password = vm.Config.NvidiaApiKey ?? string.Empty;
+                }
+            }
+            else
+            {
+                System.Console.WriteLine($"[DEBUG] OptionsView DataContext is not OptionsViewModel! Type: {DataContext?.GetType().Name}");
+            }
     }
 
-    private void OnBrowseClick(object sender, System.Windows.RoutedEventArgs e)
-    {
-        System.Console.WriteLine("[DEBUG] OptionsView.OnBrowseClick called");
-        var dialog = new OpenFolderDialog
+private void OnBrowseClick(object sender, System.Windows.RoutedEventArgs e)
         {
-            Title = "Select Project Directory"
+            // Existing Browse button – keep behavior
+
+        System.Console.WriteLine("[DEBUG] OptionsView.OnBrowseClick called");
+        var dialog = new FolderBrowserDialog
+        {
+            Description = "Select Project Directory",
+            ShowNewFolderButton = true
         };
 
-        if (dialog.ShowDialog() == true)
+        if (dialog.ShowDialog() == DialogResult.OK)
         {
-            System.Console.WriteLine($"[DEBUG] User selected directory: {dialog.FolderName}");
+            System.Console.WriteLine($"[DEBUG] User selected directory: {dialog.SelectedPath}");
             var viewModel = DataContext as ViewModels.OptionsViewModel;
             if (viewModel != null)
             {
-                System.Console.WriteLine($"[DEBUG] Setting ProjectDirectory to: {dialog.FolderName}");
-                viewModel.Config.ProjectDirectory = dialog.FolderName;
+                System.Console.WriteLine($"[DEBUG] Setting ProjectDirectory to: {dialog.SelectedPath}");
+                viewModel.Config.ProjectDirectory = dialog.SelectedPath;
                 System.Console.WriteLine($"[DEBUG] ProjectDirectory set, auto-save should trigger");
-                // Auto-save handled by PropertyChanged in MainViewModel
             }
             else
             {
@@ -70,6 +81,58 @@ public partial class OptionsView : UserControl
         else
         {
             System.Console.WriteLine("[DEBUG] User cancelled directory selection");
+        }
+    }
+
+    private void OnSelectProjectFolderClick(object sender, System.Windows.RoutedEventArgs e)
+    {
+        System.Console.WriteLine("[DEBUG] OptionsView.OnSelectProjectFolderClick called");
+        var dialog = new FolderBrowserDialog
+        {
+            Description = "Select Project Directory (ellipsis button)",
+            ShowNewFolderButton = true
+        };
+        if (dialog.ShowDialog() == DialogResult.OK)
+        {
+            System.Console.WriteLine($"[DEBUG] User selected project folder via ellipsis: {dialog.SelectedPath}");
+            var viewModel = DataContext as ViewModels.OptionsViewModel;
+            if (viewModel != null)
+            {
+                viewModel.Config.ProjectDirectory = dialog.SelectedPath;
+                System.Console.WriteLine($"[DEBUG] ProjectDirectory set to: {dialog.SelectedPath}");
+            }
+            else
+            {
+                System.Console.WriteLine($"[DEBUG] DataContext not OptionsViewModel: {DataContext?.GetType().Name}");
+            }
+        }
+        else
+        {
+            System.Console.WriteLine("[DEBUG] User cancelled ellipsis folder selection");
+        }
+    }
+
+    private void OnSaveApiKeyClick(object sender, System.Windows.RoutedEventArgs e)
+    {
+        var viewModel = DataContext as ViewModels.OptionsViewModel;
+        if (viewModel != null)
+        {
+            // PasswordBox named ApiKeyBox defined in XAML
+            viewModel.Config.NvidiaApiKey = ApiKeyBox.Password;
+            System.Console.WriteLine("[DEBUG] NVIDIA API key saved to config");
+        }
+        else
+        {
+            System.Console.WriteLine($"[DEBUG] DataContext is not OptionsViewModel, it's: {DataContext?.GetType().Name}");
+        }
+    }
+
+    private void OnApiKeyPasswordChanged(object sender, System.EventArgs e)
+    {
+        var viewModel = DataContext as ViewModels.OptionsViewModel;
+        if (viewModel != null)
+        {
+            viewModel.Config.NvidiaApiKey = ApiKeyBox.Password;
         }
     }
 
@@ -83,70 +146,6 @@ public partial class OptionsView : UserControl
             System.Console.WriteLine($"[DEBUG] Current ProjectDirectory: '{viewModel.Config.ProjectDirectory}'");
             viewModel.Config.ProjectDirectory = @"C:\Test\Path";
             System.Console.WriteLine($"[DEBUG] Set ProjectDirectory to test value");
-        }
-    }
-
-    private void OnGeminiCliBrowseClick(object sender, System.Windows.RoutedEventArgs e)
-    {
-        System.Console.WriteLine("[DEBUG] OptionsView.OnGeminiCliBrowseClick called");
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Select gemini-cli Executable",
-            Filter = "Executable Files (*.exe)|*.exe|All Files (*.*)|*.*",
-            CheckFileExists = true
-        };
-
-        if (dialog.ShowDialog() == true)
-        {
-            System.Console.WriteLine($"[DEBUG] User selected Gemini CLI: {dialog.FileName}");
-            var viewModel = DataContext as ViewModels.OptionsViewModel;
-            if (viewModel != null)
-            {
-                System.Console.WriteLine($"[DEBUG] Setting GeminiCliPath to: {dialog.FileName}");
-                viewModel.Config.GeminiCliPath = dialog.FileName;
-                System.Console.WriteLine($"[DEBUG] GeminiCliPath set, auto-save should trigger");
-                // Auto-save handled by PropertyChanged in MainViewModel
-            }
-            else
-            {
-                System.Console.WriteLine($"[DEBUG] DataContext is not OptionsViewModel, it's: {DataContext?.GetType().Name}");
-            }
-        }
-        else
-        {
-            System.Console.WriteLine("[DEBUG] User cancelled Gemini CLI selection");
-        }
-    }
-
-    private void OnOpencodeCliBrowseClick(object sender, System.Windows.RoutedEventArgs e)
-    {
-        System.Console.WriteLine("[DEBUG] OptionsView.OnOpencodeCliBrowseClick called");
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Select opencode-cli Executable",
-            Filter = "Executable Files (*.exe)|*.exe|All Files (*.*)|*.*",
-            CheckFileExists = true
-        };
-
-        if (dialog.ShowDialog() == true)
-        {
-            System.Console.WriteLine($"[DEBUG] User selected OpenCode CLI: {dialog.FileName}");
-            var viewModel = DataContext as ViewModels.OptionsViewModel;
-            if (viewModel != null)
-            {
-                System.Console.WriteLine($"[DEBUG] Setting OpencodeCliPath to: {dialog.FileName}");
-                viewModel.Config.OpencodeCliPath = dialog.FileName;
-                System.Console.WriteLine($"[DEBUG] OpencodeCliPath set, auto-save should trigger");
-                // Auto-save handled by PropertyChanged in MainViewModel
-            }
-            else
-            {
-                System.Console.WriteLine($"[DEBUG] DataContext is not OptionsViewModel, it's: {DataContext?.GetType().Name}");
-            }
-        }
-        else
-        {
-            System.Console.WriteLine("[DEBUG] User cancelled OpenCode CLI selection");
         }
     }
 }

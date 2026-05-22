@@ -96,7 +96,7 @@ namespace GnarShredder.ViewModels
             catch (Exception ex)
             {
                 System.Console.WriteLine($"[DEBUG] Exception in LoadFileTree: {ex.Message}");
-                System.Windows.MessageBox.Show($"Error loading file tree: {ex.Message}", "Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                System.Console.WriteLine($"[ERROR] Error loading file tree: {ex.Message}");
             }
         }
 
@@ -163,7 +163,7 @@ namespace GnarShredder.ViewModels
             catch (Exception ex)
             {
                 System.Console.WriteLine($"[DEBUG] Exception in LoadFolderContents: {ex.Message}");
-                System.Windows.MessageBox.Show($"Error loading folder contents: {ex.Message}", "Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                System.Console.WriteLine($"[ERROR] Error loading folder contents: {ex.Message}");
             }
         }
 
@@ -196,7 +196,7 @@ namespace GnarShredder.ViewModels
             catch (Exception ex)
             {
                 System.Console.WriteLine($"[DEBUG] Exception in OpenFile: {ex.Message}");
-                System.Windows.MessageBox.Show($"Error opening file: {ex.Message}", "Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                System.Console.WriteLine($"[ERROR] Error opening file: {ex.Message}");
             }
             finally
             {
@@ -219,7 +219,7 @@ namespace GnarShredder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Windows.MessageBox.Show($"Error launching editor: {ex.Message}", "Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                System.Console.WriteLine($"[ERROR] Error launching editor: {ex.Message}");
             }
         }
 
@@ -235,11 +235,11 @@ namespace GnarShredder.ViewModels
                 var timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
                 var backupPath = Path.Combine(backupDir, $"{Path.GetFileNameWithoutExtension(fileName)}_backup_{timestamp}{Path.GetExtension(fileName)}");
                 File.Copy(SelectedPath, backupPath);
-                System.Windows.MessageBox.Show($"Backup created: {backupPath}", "Backup Complete", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+                System.Console.WriteLine($"[INFO] Backup created: {backupPath}");
             }
             catch (Exception ex)
             {
-                System.Windows.MessageBox.Show($"Error creating backup: {ex.Message}", "Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                System.Console.WriteLine($"[ERROR] Error creating backup: {ex.Message}");
             }
         }
 
@@ -267,22 +267,22 @@ namespace GnarShredder.ViewModels
                         process.WaitForExit();
                         if (process.ExitCode == 0)
                         {
-                            System.Windows.MessageBox.Show("File committed to git.", "Success", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+                            System.Console.WriteLine("[INFO] File committed to git.");
                         }
                         else
                         {
-                            System.Windows.MessageBox.Show("Git commit failed.", "Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                            System.Console.WriteLine("[ERROR] Git commit failed.");
                         }
                     }
                     else
                     {
-                        System.Windows.MessageBox.Show("Failed to start git process.", "Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                        System.Console.WriteLine("[ERROR] Failed to start git process.");
                     }
                 }
             }
             catch (Exception ex)
             {
-                System.Windows.MessageBox.Show($"Error with git commit: {ex.Message}", "Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                System.Console.WriteLine($"[ERROR] Error with git commit: {ex.Message}");
             }
         }
     }

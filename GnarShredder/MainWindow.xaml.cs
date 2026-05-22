@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Forms;
 using GnarShredder.Helpers.UI;
 using GnarShredder.ViewModels;
 using GnarShredder.Models.Core;
@@ -9,10 +10,10 @@ public partial class MainWindow
 {
     private readonly MainViewModel _viewModel;
 
-    public MainWindow(AppConfig? config = null)
+    public MainWindow(MainViewModel viewModel)
     {
         InitializeComponent();
-        _viewModel = new MainViewModel(config);
+        _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = _viewModel;
     }
 
@@ -36,5 +37,21 @@ public partial class MainWindow
     private void CloseWindow(object sender, RoutedEventArgs e)
     {
         Close();
+    }
+
+    private void OnSelectProjectFolderClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new FolderBrowserDialog
+        {
+            Description = "Select Current Project Folder",
+            ShowNewFolderButton = true
+        };
+
+        System.Windows.Forms.DialogResult result = dialog.ShowDialog();
+        if (result == System.Windows.Forms.DialogResult.OK)
+        {
+            _viewModel.CurrentPath = dialog.SelectedPath;
+            System.Console.WriteLine($"[INFO] Project folder set to: {dialog.SelectedPath}");
+        }
     }
 }

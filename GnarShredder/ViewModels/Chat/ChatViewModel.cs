@@ -22,7 +22,7 @@ public class ChatViewModel : ViewModelBase
 {
     private readonly CliService _cliService;
     private readonly AppConfig _config;
-    private readonly DualCliManager _dualCliManager;
+
     private readonly BackgroundTaskService _backgroundTaskService;
     private readonly HistoryService _historyService;
     private readonly ConsoleLogger _consoleLogger;
@@ -79,7 +79,7 @@ public class ChatViewModel : ViewModelBase
 
     // Public properties for XAML binding
     public AppConfig Config => _config;
-    public DualCliManager DualCliManager => _dualCliManager;
+
 
     public ICommand SendMessageCommand { get; }
     public ICommand CancelCommand { get; }
@@ -89,24 +89,30 @@ public class ChatViewModel : ViewModelBase
     public ChatViewModel(
         CliService cliService,
         AppConfig config,
-        DualCliManager dualCliManager,
         BackgroundTaskService backgroundTaskService,
         HistoryService historyService,
         ConsoleLogger consoleLogger)
     {
-        _cliService = cliService;
-        _config = config;
-        _dualCliManager = dualCliManager;
-        _backgroundTaskService = backgroundTaskService;
-        _historyService = historyService;
-        _consoleLogger = consoleLogger;
+        try
+        {
+            _cliService = cliService ?? throw new ArgumentNullException(nameof(cliService));
+            _config = config ?? throw new ArgumentNullException(nameof(config));
+            _backgroundTaskService = backgroundTaskService ?? throw new ArgumentNullException(nameof(backgroundTaskService));
+            _historyService = historyService ?? throw new ArgumentNullException(nameof(historyService));
+            _consoleLogger = consoleLogger ?? throw new ArgumentNullException(nameof(consoleLogger));
 
-        SendMessageCommand = new RelayCommand(SendMessage, () => !string.IsNullOrWhiteSpace(InputText) && !IsProcessing);
-        CancelCommand = new RelayCommand(CancelOperation, () => IsProcessing);
-        ClearChatCommand = new RelayCommand(ClearChat);
-        CompactChatCommand = new RelayCommand(CompactChat, () => ChatMessages.Count >= 5);
+            SendMessageCommand = new RelayCommand(SendMessage, () => !string.IsNullOrWhiteSpace(InputText) && !IsProcessing);
+            CancelCommand = new RelayCommand(CancelOperation, () => IsProcessing);
+            ClearChatCommand = new RelayCommand(ClearChat);
+            CompactChatCommand = new RelayCommand(CompactChat, () => ChatMessages.Count >= 5);
 
-        _config.PropertyChanged += OnConfigPropertyChanged;
+            _consoleLogger.LogInfo("ChatViewModel initialized", LogSource.Chat);
+        }
+        catch (Exception ex)
+        {
+            consoleLogger?.LogError($"ChatViewModel constructor failed: {ex.Message}", LogSource.Chat, ex.StackTrace);
+            throw;
+        }
     }
 
     private async void SendMessage()
@@ -130,7 +136,8 @@ public class ChatViewModel : ViewModelBase
 
         ChatMessages.Add(userMessage);
         InputText = string.Empty; // Clear input immediately
-        System.Console.WriteLine($"[{DateTime.Now:O}] [Session: {_config.SessionId}] [Engine: {_config.SelectedEngine}] [Model: {_dualCliManager.ActiveModel}] [Tokens: {_totalTokens}] [Cost: {_totalCost:C}] User Message: {userMessage.Content}");
+        _consoleLogger.LogInfo($"[SEND] User message: {userMessage.Content}", LogSource.Chat);
+        _consoleLogger.LogInfo($"User message: {userMessage.Content.Substring(0, Math.Min(100, userMessage.Content.Length))}", LogSource.Chat);
 
         try
         {
@@ -178,19 +185,14 @@ public class ChatViewModel : ViewModelBase
                 if (!string.IsNullOrEmpty(response.SessionId))
                 {
                     CurrentSessionId = response.SessionId;
-                    if (_dualCliManager.IsGeminiActive)
-                    {
-                        _config.CurrentGeminiSessionId = response.SessionId;
-                        _consoleLogger.LogInfo($"Updated Gemini session ID: {response.SessionId}", LogSource.Chat);
-                    }
-                    else
                     {
                         _config.SessionId = response.SessionId;
-                        _consoleLogger.LogInfo($"Updated OpenCode session ID: {response.SessionId}", LogSource.Chat);
+                        _consoleLogger.LogInfo($"Updated session ID: {response.SessionId}", LogSource.Chat);
                     }
                 }
 
-                System.Console.WriteLine($"[{DateTime.Now:O}] [Session: {_config.SessionId}] [Engine: {_config.SelectedEngine}] [Model: {_dualCliManager.ActiveModel}] [Tokens: {response.TokenCount ?? 0}] [Cost: {response.Cost ?? 0:C}] Response: {response.Content.Substring(0, Math.Min(100, response.Content.Length))}...");
+                _consoleLogger.LogInfo($"Response received ({response.TokenCount ?? 0} tokens): {response.Content.Substring(0, Math.Min(100, response.Content.Length))}...", LogSource.Chat);
+                _consoleLogger.LogInfo($"[RECEIVE] AI response received ({response.Content.Length} chars)", LogSource.Chat);
 
                 // Token updates handled by parsing CLI events
 
@@ -210,14 +212,15 @@ public class ChatViewModel : ViewModelBase
                 Timestamp = DateTime.UtcNow
             };
             ChatMessages.Add(timeoutMessage);
+            _consoleLogger.LogWarning("[CANCEL] Operation was cancelled or timed out", LogSource.Chat);
         }
         catch (Exception ex)
         {
 
             var errorMessage = $"Error: {ex.Message}";
             ChatMessages.Add(new ChatMessage { Role = "System", Content = errorMessage });
-            System.Console.WriteLine($"[{DateTime.Now:O}] [Session: {_config.SessionId}] [Engine: {_config.SelectedEngine}] [Model: {_dualCliManager.ActiveModel}] ERROR: {ex.Message} (Stack: {ex.StackTrace})");
-            _consoleLogger.LogError($"Error sending message: {ex.Message}", LogSource.Chat, ex.StackTrace);
+            _consoleLogger.LogError($"Chat error: {ex.Message}", LogSource.Chat, ex.StackTrace);
+            _consoleLogger.LogError($"[ERROR] Error sending message: {ex.Message}", LogSource.Chat, ex.StackTrace);
         }
         finally
         {
@@ -234,7 +237,8 @@ public class ChatViewModel : ViewModelBase
 
     public void RegisterToolCall(string toolCallId, ChatMessage toolMessage)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(toolCallId);
+        if (string.IsNullOrWhiteSpace(toolCallId))
+            throw new ArgumentException("toolCallId cannot be null or whitespace", nameof(toolCallId));
         ArgumentNullException.ThrowIfNull(toolMessage);
 
         _pendingToolCalls[toolCallId] = toolMessage;
@@ -243,7 +247,7 @@ public class ChatViewModel : ViewModelBase
 
     public void CompleteToolCall(string toolCallId, string result)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(toolCallId);
+        if (string.IsNullOrWhiteSpace(toolCallId)) throw new ArgumentException("toolCallId cannot be null or whitespace", nameof(toolCallId));
 
         if (_pendingToolCalls.TryGetValue(toolCallId, out var toolMessage))
         {
@@ -260,7 +264,13 @@ public class ChatViewModel : ViewModelBase
 
     private void ProcessStreamEvent(string streamEvent)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(streamEvent);
+        if (string.IsNullOrWhiteSpace(streamEvent))
+        {
+            _consoleLogger.LogWarning("[STREAM] Received null or empty stream event", LogSource.Chat);
+            return;
+        }
+
+        _consoleLogger.LogInfo($"[STREAM] Processing stream event: {streamEvent.Substring(0, Math.Min(50, streamEvent.Length))}...", LogSource.Chat);
 
         if (streamEvent.StartsWith("EVENT:"))
         {
@@ -376,6 +386,7 @@ public class ChatViewModel : ViewModelBase
             case "message":
                 // Already handled by ProcessRegularMessage for streaming
                 // But we can log or ignore for now
+                _consoleLogger.LogInfo($"[EVENT] Message event received", LogSource.Chat);
                 break;
 
             case "tool_use":
@@ -400,7 +411,7 @@ public class ChatViewModel : ViewModelBase
 
             case "tool_result":
                 // Suppress tool completion messages completely
-                _consoleLogger.LogInfo($"Tool completed: {eventData}", LogSource.Chat);
+                _consoleLogger.LogInfo($"[EVENT] Tool completed: {eventData}", LogSource.Chat);
                 break;
 
             case "error":
@@ -411,11 +422,12 @@ public class ChatViewModel : ViewModelBase
                     IsError = true
                 };
                 ChatMessages.Add(errorMessage);
+                _consoleLogger.LogError($"[EVENT] Error event: {eventData}", LogSource.Chat);
                 break;
 
             case "init":
                 // Suppress session start messages - not using session resumption
-                _consoleLogger.LogInfo($"Session started: {eventData}", LogSource.Chat);
+                _consoleLogger.LogInfo($"[EVENT] Session started: {eventData}", LogSource.Chat);
                 break;
 
             case "thinking":
@@ -428,6 +440,7 @@ public class ChatViewModel : ViewModelBase
                     Timestamp = DateTime.UtcNow
                 };
                 ChatMessages.Add(thinkingMessage);
+                _consoleLogger.LogInfo($"[EVENT] Thinking event received", LogSource.Chat);
                 break;
 
             case "result":
@@ -448,13 +461,18 @@ public class ChatViewModel : ViewModelBase
                         _totalCost = _totalTokens * 0.0001;
 
                         OnPropertyChanged(nameof(TokenDisplay));
+
+                        _consoleLogger.LogInfo($"[EVENT] Tokens - Input: {inputTokens}, Output: {outputTokens}, Reasoning: {reasoningTokens}, Total: {_totalTokens}", LogSource.Chat);
+                    }
+                    else
+                    {
+                        _consoleLogger.LogInfo($"[EVENT] Session ended: {eventData} (no token data)", LogSource.Chat);
                     }
                 }
                 catch (JsonException ex)
                 {
-                    _consoleLogger.LogWarning($"Failed to parse token data from result event: {ex.Message}", LogSource.Chat);
+                    _consoleLogger.LogWarning($"[EVENT] Failed to parse token data from result event: {ex.Message}", LogSource.Chat);
                 }
-                _consoleLogger.LogInfo($"Session ended: {eventData}", LogSource.Chat);
                 break;
 
             default:
@@ -465,10 +483,11 @@ public class ChatViewModel : ViewModelBase
                     IsToolCall = true
                 };
                 ChatMessages.Add(unknownMessage);
+                _consoleLogger.LogInfo($"[EVENT] Unknown event type: {eventType} - {eventData}", LogSource.Chat);
                 break;
         }
 
-        _consoleLogger.LogInfo($"Processed event: {eventType}", LogSource.Chat);
+        _consoleLogger.LogInfo($"[EVENT] Processed event: {eventType}", LogSource.Chat);
     }
 
     private static bool IsValidJson(string json)
@@ -487,13 +506,9 @@ public class ChatViewModel : ViewModelBase
 
     private void ClearChat()
     {
-        var result = System.Windows.MessageBox.Show(
-            "Clear entire chat history? (Chat will be dumped to file first)",
-            "Confirm Clear",
-            System.Windows.MessageBoxButton.YesNo,
-            System.Windows.MessageBoxImage.Question);
-
-        if (result == System.Windows.MessageBoxResult.Yes)
+            _consoleLogger.LogInfo("Clearing entire chat history", LogSource.Chat);
+            // Auto‑proceed without a dialog
+            if (true)
         {
             // Save to history
             var session = new Models.ChatSession
@@ -510,7 +525,7 @@ public class ChatViewModel : ViewModelBase
             _totalTokens = 0;
             _totalCost = 0.0;
             _currentSessionId = string.Empty;
-            _config.CurrentGeminiSessionId = string.Empty; // End session on clear
+            _config.SessionId = string.Empty; // End session on clear
             OnPropertyChanged(nameof(TokenDisplay));
             OnPropertyChanged(nameof(CurrentSessionId));
         }
@@ -520,20 +535,13 @@ public class ChatViewModel : ViewModelBase
     {
         if (ChatMessages.Count < 5)
         {
-            System.Windows.MessageBox.Show("Not enough messages to compact (minimum 5 required).", "Cannot Compact", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            _consoleLogger.LogInfo("Not enough messages to compact (minimum 5 required)", LogSource.Chat);
             return;
         }
 
-        var result = System.Windows.MessageBox.Show(
-            "Compact chat history using AI summarization? This will replace all messages with a summary.",
-            "Confirm Compact",
-            System.Windows.MessageBoxButton.YesNo,
-            System.Windows.MessageBoxImage.Question);
-
-        if (result != System.Windows.MessageBoxResult.Yes)
-        {
-            return;
-        }
+            _consoleLogger.LogInfo("Compacting chat history using AI summarization", LogSource.Chat);
+            // Auto‑proceed without confirmation
+            if (true) { }
 
         IsProcessing = true;
 
@@ -579,7 +587,7 @@ RECENT: [last 2-3 exchanges]";
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show($"Error compacting chat: {ex.Message}", "Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+            _consoleLogger.LogError($"Error compacting chat: {ex.Message}", LogSource.Chat);
         }
         finally
         {
@@ -595,7 +603,7 @@ RECENT: [last 2-3 exchanges]";
             var filePath = Path.Combine(_config.ProjectDirectory, fileName);
             var content = string.Join("\n\n", ChatMessages.Select(m => $"[{m.Timestamp:O}] {m.Role}: {m.Content}"));
             File.WriteAllText(filePath, content);
-            System.Console.WriteLine($"[{DateTime.Now:O}] Chat dumped to {filePath}");
+            _consoleLogger.LogInfo($"Chat exported to {filePath}", LogSource.Chat);
         }
         catch
         {
@@ -603,11 +611,5 @@ RECENT: [last 2-3 exchanges]";
         }
     }
 
-    private void OnConfigPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(AppConfig.SessionId))
-        {
-            _cliService.SessionId = _config.SessionId;
-        }
-    }
+
 }

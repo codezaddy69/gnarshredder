@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using System.Windows.Forms;
 
 namespace GnarShredder.Views.Dialogs {
     // Blocking project-picker dialog using OpenFolderDialog
@@ -9,17 +10,18 @@ namespace GnarShredder.Views.Dialogs {
 
         public bool? ShowDialog()
         {
-            var dialog = new OpenFolderDialog
-            {
-                Title = "Select the project directory for GnarShredder"
-            };
+var dialog = new FolderBrowserDialog
+{
+    Description = "Select the project directory for GnarShredder",
+    ShowNewFolderButton = true
+};
 
-            var result = dialog.ShowDialog(Owner);
-            if (result == true)
-            {
-                SelectedPath = dialog.FolderName;
-                return true;
-            }
+var result = dialog.ShowDialog();
+if (result == DialogResult.OK)
+{
+    SelectedPath = dialog.SelectedPath;
+    return true;
+}
             return false;
         }
     }

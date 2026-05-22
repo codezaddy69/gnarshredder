@@ -1,53 +1,33 @@
 using GnarShredder.Models.Core;
-using GnarShredder.Services.CLI;
 
 namespace GnarShredder.ViewModels.Shared;
 
 public class StatusBarViewModel : ViewModelBase
 {
     private readonly AppConfig _config;
-    private readonly DualCliManager _dualCliManager;
 
-    private bool _isOnline = true;
-    private double _temperature;
-
-    public string ActiveEngineDisplay => $"{_config.SelectedEngine}: {_dualCliManager.ActiveModel}";
-
-    public bool IsOnline
+    public StatusBarViewModel(AppConfig config)
     {
-        get => _isOnline;
-        set => SetProperty(ref _isOnline, value);
+        _config = config;
     }
+
+    public string ActiveEngineDisplay => $"NVIDIA: {_config.NvidiaModel}";
+
+    public string ActiveSessionDisplay =>
+        !string.IsNullOrWhiteSpace(_config.SessionId) ? $"Session: {_config.SessionId}" : "Session: None";
 
     public double Temperature
     {
-        get => _temperature;
+        get => _config.Temperature;
         set
         {
-            if (value >= 0 && value <= 1.0)
+            if (value >= 0 && value <= 1)
             {
-                SetProperty(ref _temperature, value);
                 _config.Temperature = value;
+                OnPropertyChanged();
             }
         }
     }
 
-    public StatusBarViewModel(AppConfig config, DualCliManager dualCliManager)
-    {
-        _config = config;
-        _dualCliManager = dualCliManager;
-        _temperature = config.Temperature;
-
-        // TODO: Start online status check (6-second polling)
-    }
-
-    public void UpdateOnlineStatus()
-    {
-        // TODO: Implement online check
-    }
-
-    public void StartOnlineCheck()
-    {
-        // TODO: Implement 6-second polling
-    }
+    public bool IsOnline { get; set; } = true; // placeholder for future online status checks
 }

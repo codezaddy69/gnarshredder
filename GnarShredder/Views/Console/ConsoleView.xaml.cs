@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -79,7 +81,13 @@ public partial class ConsoleView : UserControl
                 ConsoleScrollViewer.ScrollToBottom();
             };
 
-            if (vm.ConsoleLog.Count == 0)
+            // Check if initialization message already exists
+            var hasInitMessage = vm.ConsoleLog.Any(entry =>
+                entry.Level == LogLevel.Info &&
+                entry.Source == LogSource.System &&
+                entry.Content.Contains("GnarShredder Console initialized"));
+
+            if (!hasInitMessage)
             {
                 vm.ConsoleLog.Add(new ConsoleLogEntry
                 {

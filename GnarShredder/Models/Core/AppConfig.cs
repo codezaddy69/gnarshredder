@@ -22,6 +22,12 @@ public class AppConfig : INotifyPropertyChanged
     private bool _autoApproveTools = false;
     private double _temperature = 0.7;
     private double _cliTimeoutSeconds = 300.0;
+    private int _modelListCount = 30;
+    private string _providerName = "NVIDIA";
+    private string _nvidiaApiKey = string.Empty;
+    private string _nvidiaBaseUrl = "https://integrate.api.nvidia.com/v1";
+    private string _nvidiaModel = "openai/gpt-oss-120b";
+    private string _nvidiaModelSort = "Alphabetical";
 
     // Chat customization settings
     private string _chatFontFamily = "Segoe UI";
@@ -89,16 +95,51 @@ public class AppConfig : INotifyPropertyChanged
         get => _autoApproveTools;
         set { _autoApproveTools = value; OnPropertyChanged(); }
     }
-    public double Temperature
-    {
-        get => _temperature;
-        set { _temperature = value; OnPropertyChanged(); }
-    }
-    public double CliTimeoutSeconds
-    {
-        get => _cliTimeoutSeconds;
-        set { _cliTimeoutSeconds = value; OnPropertyChanged(); }
-    }
+public double Temperature
+        {
+            get => _temperature;
+            set { _temperature = value; OnPropertyChanged(); }
+        }
+        public int ModelListCount
+        {
+            get => _modelListCount;
+            set { _modelListCount = value; OnPropertyChanged(); }
+        }
+
+        public double CliTimeoutSeconds
+        {
+            get => _cliTimeoutSeconds;
+            set { _cliTimeoutSeconds = value; OnPropertyChanged(); }
+        }
+
+        // New NVIDIA provider configuration
+        public string ProviderName
+        {
+            get => _providerName;
+            set { _providerName = value; OnPropertyChanged(); }
+        }
+        public string NvidiaApiKey
+        {
+            get => _nvidiaApiKey;
+            set { _nvidiaApiKey = value; OnPropertyChanged(); }
+        }
+        public string NvidiaBaseUrl
+        {
+            get => _nvidiaBaseUrl;
+            set { _nvidiaBaseUrl = value; OnPropertyChanged(); }
+        }
+public string NvidiaModel
+        {
+            get => _nvidiaModel;
+            set { _nvidiaModel = value; OnPropertyChanged(); }
+        }
+
+        public string NvidiaModelSort
+        {
+            get => _nvidiaModelSort;
+            set { _nvidiaModelSort = value; OnPropertyChanged(); }
+        }
+
 
     // Chat customization properties
     public string ChatFontFamily
@@ -182,25 +223,21 @@ public class AppConfig : INotifyPropertyChanged
         try
         {
             var configPath = GetConfigPath();
-            System.Console.WriteLine($"[DEBUG] AppConfig.Save() called, saving to: {configPath}");
+            Log($"Saving config to {configPath}");
             var directory = Path.GetDirectoryName(configPath);
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
             {
-                System.Console.WriteLine($"[DEBUG] Creating config directory: {directory}");
                 Directory.CreateDirectory(directory);
             }
 
             var json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
-            System.Console.WriteLine($"[DEBUG] Writing config JSON ({json.Length} chars) to file");
             File.WriteAllText(configPath, json);
-            Log($"Config saved to {configPath}");
-            System.Console.WriteLine($"[DEBUG] Config saved successfully");
+            Log($"Config saved successfully");
         }
         catch (Exception ex)
         {
-            System.Console.WriteLine($"[DEBUG] Error saving config: {ex.GetType().Name}: {ex.Message}");
             Log($"Error saving config: {ex.GetType().Name}: {ex.Message}");
-            throw new InvalidOperationException($"Failed to save config: {ex.Message}", ex);
+            // Don't throw — auto-save should never crash the app
         }
     }
 
@@ -210,6 +247,7 @@ public class AppConfig : INotifyPropertyChanged
         try
         {
             var configPath = GetConfigPath();
+            Log($"Config path: {configPath}");
             if (!File.Exists(configPath))
             {
                 Log("No config found; using defaults.");
@@ -217,13 +255,14 @@ public class AppConfig : INotifyPropertyChanged
             }
 
             var json = File.ReadAllText(configPath);
+            Log($"Read {json.Length} bytes from config file");
             var cfg = JsonSerializer.Deserialize<AppConfig>(json);
-            Log($"Config loaded from {configPath}");
+            Log($"Config loaded successfully");
             return cfg ?? new AppConfig();
         }
         catch (Exception ex)
         {
-            Log($"Error loading config: {ex.GetType().Name}: {ex.Message}");
+            Log($"Error loading config: {ex.GetType().Name}: {ex.Message} — using defaults");
             return new AppConfig();
         }
     }
@@ -296,5 +335,19 @@ public class AppConfig : INotifyPropertyChanged
         }
         Log("OpenCode not found on disk; fallback to npx");
         return "npx @opencode/cli";
+    }
+
+    /// <summary>
+    /// Helper that maps the current AppConfig into a strongly‑typed NvidiaSettings instance.
+    /// Used by the Generic Host to configure the OpenAI client.
+    /// </summary>
+    public NvidiaSettings GetNvidiaSettings()
+    {
+        return new NvidiaSettings
+        {
+            ApiKey = this.NvidiaApiKey,
+            BaseUrl = this.NvidiaBaseUrl,
+            Model = this.NvidiaModel
+        };
     }
 }

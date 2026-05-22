@@ -16,7 +16,7 @@ public class BackgroundShellManager
     private readonly Queue<(string Command, LogSource Source, TaskCompletionSource<ShellCommandResult> CompletionSource)> _commandQueue = new();
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private readonly Action<ConsoleLogEntry> _logCallback;
-    private readonly string _workingDirectory;
+    private string _workingDirectory;
     private readonly HashSet<string> _dangerousCommands = new(StringComparer.OrdinalIgnoreCase)
     {
         "rm", "del", "format", "fdisk", "mkfs", "dd"
@@ -26,6 +26,14 @@ public class BackgroundShellManager
     {
         _logCallback = logCallback;
         _workingDirectory = workingDirectory;
+    }
+
+    public void SetWorkingDirectory(string path)
+    {
+        if (!string.IsNullOrWhiteSpace(path) && System.IO.Directory.Exists(path))
+        {
+            _workingDirectory = path;
+        }
     }
 
     public async Task<ShellCommandResult> ExecuteCommandAsync(string command, LogSource source, bool requireConfirmation = false)

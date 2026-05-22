@@ -21,23 +21,11 @@ namespace GnarShredder.Startup {
             {
                 try
                 {
-                    // Load or initialize config, auto-detect tools, and prepare initial project.
-                    var cfg = await Task.Run(() => AppConfig.Load());
+// Load or initialize config. No external CLI detection needed for NVIDIA provider.
+                     var cfg = await Task.Run(() => AppConfig.Load());
 
-                    if (string.IsNullOrWhiteSpace(cfg.GeminiCliPath) || cfg.GeminiCliPath == "gemini")
-                    {
-                        var det = await Task.Run(() => AppConfig.FindGeminiExecutable());
-                        cfg.GeminiCliPath = det;
-                    }
-
-                    if (string.IsNullOrWhiteSpace(cfg.OpencodeCliPath))
-                    {
-                        var det2 = await Task.Run(() => AppConfig.FindOpencodeExecutable());
-                        cfg.OpencodeCliPath = det2;
-                    }
-
-                    // Persist the config (best-effort; objects implement Save)
-                    await Task.Run(() => cfg.Save());
+                     // Persist the config (best‑effort; objects implement Save)
+                     await Task.Run(() => cfg.Save());
 
                     // Project picker on UI thread
                     var picker = new ProjectPickerDialog();
