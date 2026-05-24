@@ -63,14 +63,9 @@ protected override async void OnStartup(StartupEventArgs e)
                         services.AddSingleton<AppConfig>(sp => loadedConfig);
                         System.Console.WriteLine("[STARTUP] Registered AppConfig singleton");
 
-                        // Logger
-                        services.AddSingleton<ConsoleLogger>(sp =>
-                        {
-                            var collection = new System.Collections.ObjectModel.ObservableCollection<ConsoleLogEntry>();
-                            var logger = new ConsoleLogger(collection);
-                            System.Console.WriteLine("[STARTUP] ConsoleLogger created");
-                            return logger;
-                        });
+                        // Logger – collection will be connected by MainViewModel at runtime
+                        services.AddSingleton<ConsoleLogger>();
+                        System.Console.WriteLine("[STARTUP] ConsoleLogger registered (collection set by MainViewModel)");
 
                         // HttpClientFactory
                         services.AddHttpClient();

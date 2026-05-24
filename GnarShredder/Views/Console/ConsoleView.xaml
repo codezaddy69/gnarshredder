@@ -170,7 +170,6 @@
             <Button Grid.Column="1"
                     Content="Run"
                     Command="{Binding RunCommandCommand}"
-                    Click="RunButton_Click"
                     Style="{StaticResource GlassButtonStyle}">
                 <Button.Resources>
                     <Style TargetType="Border">

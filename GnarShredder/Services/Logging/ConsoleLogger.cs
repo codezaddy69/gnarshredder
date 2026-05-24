@@ -9,12 +9,12 @@ namespace GnarShredder.Services.Logging;
 
 public class ConsoleLogger
 {
-    private readonly ObservableCollection<ConsoleLogEntry> _logEntries;
+    private ObservableCollection<ConsoleLogEntry> _logEntries;
     private readonly string _logFilePath;
 
-    public ConsoleLogger(ObservableCollection<ConsoleLogEntry> logEntries)
+    public ConsoleLogger(ObservableCollection<ConsoleLogEntry>? logEntries = null)
     {
-        _logEntries = logEntries;
+        _logEntries = logEntries ?? new ObservableCollection<ConsoleLogEntry>();
 
         var appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -26,6 +26,11 @@ public class ConsoleLogger
         _logFilePath = Path.Combine(appDataPath, "console.log");
 
         EnsureLogFileExists();
+    }
+
+    public void SetCollection(ObservableCollection<ConsoleLogEntry> collection)
+    {
+        _logEntries = collection;
     }
 
     private void EnsureLogFileExists()

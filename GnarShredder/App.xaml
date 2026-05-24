@@ -49,6 +49,9 @@
                     <DataTrigger Binding="{Binding SelectedTab}" Value="Console">
                         <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
                     </DataTrigger>
+                    <DataTrigger Binding="{Binding SelectedTab}" Value="ImageGen">
+                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                    </DataTrigger>
                 </Style.Triggers>
             </Style>
 

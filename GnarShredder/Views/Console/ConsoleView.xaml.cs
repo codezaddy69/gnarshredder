@@ -43,17 +43,6 @@ public partial class ConsoleView : UserControl
         }
     }
 
-    private void RunButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is ConsoleViewModel vm)
-        {
-            if (vm.RunCommandCommand.CanExecute(null))
-            {
-                vm.RunCommandCommand.Execute(null);
-            }
-        }
-    }
-
     private void CopyAllButton_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is ConsoleViewModel vm)

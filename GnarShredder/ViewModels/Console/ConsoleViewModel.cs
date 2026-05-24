@@ -129,69 +129,43 @@ public class ConsoleViewModel : ViewModelBase
 
     private async void RunCommand()
     {
-        var command = ConsoleInputText.Trim();
-        if (string.IsNullOrEmpty(command)) return;
-
-        // Handle platform-specific commands
-        if (command.ToLower() == "clear" && Environment.OSVersion.Platform == PlatformID.Win32NT)
-        {
-            command = "cls";
-        }
-
-        _consoleLogger.LogInfo($"[DEBUG] ConsoleViewModel.RunCommand executing: '{command}'", LogSource.Manual);
-
-        // Verification dialog
-        _consoleLogger.LogInfo($"Executing command: {command}", LogSource.Manual);
-            // Auto‑proceed without a dialog
-            // var result = ... (removed confirmation)
-
-        // Log command to file
         try
         {
-            var logPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "shell_commands.log");
-            var logEntry = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} | {command}{Environment.NewLine}";
-            System.IO.File.AppendAllText(logPath, logEntry);
-        }
-        catch (Exception ex)
-        {
-            _consoleLogger.LogError($"Failed to log command to file: {ex.Message}", LogSource.Manual);
-        }
+            var command = ConsoleInputText.Trim();
+            if (string.IsNullOrEmpty(command)) return;
 
-        ConsoleInputText = string.Empty;
-
-        // Run the command
-        try
-        {
-            var cmdResult = await _shellManager.ExecuteCommandAsync(command, LogSource.Manual);
-
-            // Log command output to console
-            if (!string.IsNullOrEmpty(cmdResult.Output))
+            // Handle platform-specific commands
+            if (command.ToLower() == "clear" && Environment.OSVersion.Platform == PlatformID.Win32NT)
             {
-                _consoleLogger.LogInfo($"Command output:\n{cmdResult.Output.Trim()}", LogSource.Manual);
+                command = "cls";
             }
 
-            // Log to history
+            _consoleLogger.LogCommand(command, LogSource.Manual);
+            ConsoleInputText = string.Empty;
+
+            var cmdResult = await _shellManager.ExecuteCommandAsync(command, LogSource.Manual);
+
+            if (!string.IsNullOrEmpty(cmdResult.Output))
+            {
+                _consoleLogger.LogOutput(cmdResult.Output.Trim(), LogSource.Manual);
+            }
+
+            if (cmdResult.ExitCode != 0)
+            {
+                _consoleLogger.LogWarning($"Command exited with code {cmdResult.ExitCode}", LogSource.Manual);
+            }
+
             var shellCommand = new ShellCommand
             {
                 Command = command,
                 Output = cmdResult.Output,
-ExitCode = cmdResult.ExitCode
-};
+                ExitCode = cmdResult.ExitCode
+            };
             _historyService.LogShellCommand(shellCommand);
-            _consoleLogger.LogInfo($"Command '{command}' completed (exit {cmdResult.ExitCode})", LogSource.Manual);
         }
         catch (Exception ex)
         {
-            _consoleLogger.LogError($"Failed to run command '{command}': {ex.Message}", LogSource.Manual, ex.StackTrace);
-
-            // Log failed command
-            var shellCommand = new ShellCommand
-            {
-                Command = command,
-                Output = ex.Message,
-                ExitCode = -1
-            };
-            _historyService.LogShellCommand(shellCommand);
+            _consoleLogger.LogError($"Command failed: {ex.Message}", LogSource.Manual, ex.StackTrace);
         }
     }
 

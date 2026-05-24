@@ -12,8 +12,9 @@ using GnarShredder.Services.Logging;
 using GnarShredder.Services.Shell;
 using GnarShredder.Services;
 using GnarShredder.ViewModels.Chat;
-using GnarShredder.ViewModels.Shared;
 using GnarShredder.ViewModels.Console;
+using GnarShredder.ViewModels.ImageGen;
+using GnarShredder.ViewModels.Shared;
 
 namespace GnarShredder.ViewModels;
 
@@ -36,6 +37,7 @@ public class MainViewModel : INotifyPropertyChanged
     public HistoryViewModel? HistoryViewModel { get; }
     public ChatViewModel? ChatViewModel { get; }
     public ConsoleViewModel? ConsoleViewModel { get; }
+    public ImageGenViewModel? ImageGenViewModel { get; }
     public StatusBarViewModel? StatusBarViewModel { get; }
 
     public AppConfig Config => _config;
@@ -119,11 +121,18 @@ public class MainViewModel : INotifyPropertyChanged
                 HistoryViewModel = new HistoryViewModel(this);
                 _logger.LogInfo("MainViewModel: HistoryViewModel created", LogSource.System);
 
+                // Connect logger to the shared ConsoleLog collection so UI sees all logs
+                _logger.SetCollection(ConsoleLog);
+                _logger.LogInfo("MainViewModel: logger connected to shared ConsoleLog", LogSource.System);
+
                 ConsoleViewModel = new ConsoleViewModel(_shellManager, _logger, ConsoleLog, _historyService, _config);
                 _logger.LogInfo("MainViewModel: ConsoleViewModel created", LogSource.System);
 
                 StatusBarViewModel = new StatusBarViewModel(_config);
                 _logger.LogInfo("MainViewModel: StatusBarViewModel created", LogSource.System);
+
+                ImageGenViewModel = new ImageGenViewModel(_config, _logger);
+                _logger.LogInfo("MainViewModel: ImageGenViewModel created", LogSource.System);
 
                 ChatViewModel = new ChatViewModel(_cliService, _config, _backgroundTaskService, _historyService, _logger);
                 _logger.LogInfo("MainViewModel: ChatViewModel created", LogSource.System);

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,10 +16,7 @@ public class BackgroundShellManager
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private readonly Action<ConsoleLogEntry> _logCallback;
     private string _workingDirectory;
-    private readonly HashSet<string> _dangerousCommands = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "rm", "del", "format", "fdisk", "mkfs", "dd"
-    };
+    private int _processing;
 
     public BackgroundShellManager(Action<ConsoleLogEntry> logCallback, string workingDirectory)
     {
@@ -50,7 +46,10 @@ public class BackgroundShellManager
             _semaphore.Release();
         }
 
-        _ = ProcessQueueAsync();
+        if (Interlocked.CompareExchange(ref _processing, 1, 0) == 0)
+        {
+            _ = ProcessQueueAsync();
+        }
 
         return await tcs.Task;
     }
@@ -86,6 +85,8 @@ public class BackgroundShellManager
             _semaphore.Release();
         }
 
+        Interlocked.Exchange(ref _processing, 0);
+
         if (_commandQueue.Count > 0)
         {
             _ = ProcessQueueAsync();
@@ -94,13 +95,19 @@ public class BackgroundShellManager
 
     private async Task<ShellCommandResult> ExecuteShellCommandInternalAsync(string command, LogSource source)
     {
+        var workingDir = _workingDirectory;
+        if (string.IsNullOrWhiteSpace(workingDir) || !System.IO.Directory.Exists(workingDir))
+        {
+            workingDir = AppDomain.CurrentDomain.BaseDirectory;
+        }
+
         var process = new Process
         {
             StartInfo = new ProcessStartInfo
             {
                 FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/bash",
                 Arguments = OperatingSystem.IsWindows() ? $"/c {command}" : $"-c \"{command}\"",
-                WorkingDirectory = _workingDirectory,
+                WorkingDirectory = workingDir,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
@@ -136,46 +143,7 @@ public class BackgroundShellManager
         var output = outputBuilder.ToString();
         var error = errorBuilder.ToString();
 
-        if (process.ExitCode != 0 && !string.IsNullOrEmpty(error))
-        {
-            _logCallback(new ConsoleLogEntry
-            {
-                Level = LogLevel.Error,
-                Source = source,
-                Content = $"Exit code: {process.ExitCode}\n{error}"
-            });
-        }
-
         return new ShellCommandResult(string.IsNullOrEmpty(output) ? error : output, process.ExitCode);
     }
 
-    public Task<bool> VerifyCommandSyntax(string command)
-    {
-        if (string.IsNullOrWhiteSpace(command))
-        {
-            return Task.FromResult(false);
-        }
-
-        var commandParts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (commandParts.Length == 0)
-        {
-            return Task.FromResult(false);
-        }
-
-        var baseCommand = commandParts[0].ToLowerInvariant();
-
-        // Check for dangerous commands
-        if (_dangerousCommands.Contains(baseCommand))
-        {
-            // Check if it's a particularly dangerous variant
-            if (command.Contains("-rf", StringComparison.OrdinalIgnoreCase) ||
-                command.Contains("/s", StringComparison.OrdinalIgnoreCase) ||
-                command.Contains("*", StringComparison.OrdinalIgnoreCase))
-            {
-                return Task.FromResult(false);
-            }
-        }
-
-        return Task.FromResult(true);
-    }
 }

@@ -7,6 +7,7 @@
           xmlns:chat="clr-namespace:GnarShredder.Views.Chat"
           xmlns:console="clr-namespace:GnarShredder.Views.Console"
            xmlns:project="clr-namespace:GnarShredder.Views"
+           xmlns:imagegen="clr-namespace:GnarShredder.Views.ImageGen"
           xmlns:options="clr-namespace:GnarShredder.Views.Options"
           xmlns:history="clr-namespace:GnarShredder.Views"
          xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
@@ -239,20 +240,9 @@
                         CommandParameter="History"
                         Style="{StaticResource NavButtonStyle}"
                         Margin="10,5,10,5" />
-                <Button Content="⭐ Favorites"
+                <Button Content="🖼️ Image Gen"
                         Command="{Binding SelectTabCommand}"
-                        CommandParameter="Favorites"
-                        Style="{StaticResource NavButtonStyle}"
-                        Margin="10,5,10,5" />
-
-                <Border Height="1"
-                        Background="{StaticResource TextDimBrush}"
-                        Opacity="0.2"
-                        Margin="20,20" />
-
-                <Button Content="🔍 Search"
-                        Command="{Binding SelectTabCommand}"
-                        CommandParameter="Search"
+                        CommandParameter="ImageGen"
                         Style="{StaticResource NavButtonStyle}"
                         Margin="10,5,10,5" />
             </StackPanel>
@@ -411,6 +401,13 @@
                                          <Setter Property="Content">
                                                  <Setter.Value>
                                                              <history:HistoryView DataContext="{Binding HistoryViewModel}" />
+                                                         </Setter.Value>
+                                             </Setter>
+                                         </DataTrigger>
+                                     <DataTrigger Binding="{Binding SelectedTab}" Value="ImageGen">
+                                         <Setter Property="Content">
+                                                 <Setter.Value>
+                                                             <imagegen:ImageGenView DataContext="{Binding ImageGenViewModel}" />
                                                          </Setter.Value>
                                              </Setter>
                                          </DataTrigger>

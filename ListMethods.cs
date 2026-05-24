@@ -1,0 +1,1 @@
+﻿using System; using System.Reflection; using OpenAI; class Program { static void Main() { var client = new OpenAIClient(new System.ClientModel.ApiKeyCredential(" sk-fake\)); var type = client.GetType(); foreach(var m in type.GetMethods([System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Instance)) { Write-Host m.Name } } }
