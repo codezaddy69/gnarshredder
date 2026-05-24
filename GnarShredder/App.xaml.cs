@@ -104,6 +104,22 @@ protected override async void OnStartup(StartupEventArgs e)
                 progressWindow.Close();
                 main.Show();
                 System.Console.WriteLine("[STARTUP] Main window shown");
+
+                // Warm up HTTP pipeline in background so first chat doesn't hit a cold connection
+                System.Console.WriteLine("[STARTUP] Warming HTTP pipeline...");
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var provider = host.Services.GetRequiredService<ICliProvider>();
+                        await provider.WarmupAsync();
+                        System.Console.WriteLine("[STARTUP] HTTP pipeline warmed");
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Console.WriteLine($"[STARTUP] HTTP warmup skipped: {ex.Message}");
+                    }
+                });
             }
             catch (Exception ex)
             {

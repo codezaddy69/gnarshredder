@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using GnarShredder.Models.Core;
@@ -7,10 +8,6 @@ using CoreChatMessage = GnarShredder.Models.Core.ChatMessage;
 
 namespace GnarShredder.Services.CLI;
 
-/// <summary>
-/// Thin wrapper around an <see cref="ICliProvider"/> implementation.
-/// The provider does the heavy lifting (HTTP call, streaming, etc.).
-/// </summary>
 public class CliService
 {
     private readonly ICliProvider _provider;
@@ -24,16 +21,20 @@ public class CliService
         _config = config ?? throw new ArgumentNullException(nameof(config));
     }
 
-    /// <summary>
-    /// Executes a prompt using the underlying provider.
-    /// </summary>
     public Task<CoreChatMessage> ExecutePromptAsync(
         string prompt,
         string? currentDirectory = null,
         Action<string>? onStreamEvent = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<CoreChatMessage>? history = null,
+        string? systemPrompt = null)
     {
-        // Forward directly to the provider – no path validation needed.
-        return _provider.ExecuteAsync(prompt, currentDirectory ?? string.Empty, onStreamEvent, cancellationToken);
+        return _provider.ExecuteAsync(
+            prompt,
+            currentDirectory ?? string.Empty,
+            onStreamEvent,
+            cancellationToken,
+            history,
+            systemPrompt);
     }
 }

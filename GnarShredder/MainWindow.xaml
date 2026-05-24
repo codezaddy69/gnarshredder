@@ -8,7 +8,8 @@
           xmlns:console="clr-namespace:GnarShredder.Views.Console"
            xmlns:project="clr-namespace:GnarShredder.Views"
            xmlns:imagegen="clr-namespace:GnarShredder.Views.ImageGen"
-          xmlns:options="clr-namespace:GnarShredder.Views.Options"
+           xmlns:tools="clr-namespace:GnarShredder.Views.Tools"
+           xmlns:options="clr-namespace:GnarShredder.Views.Options"
           xmlns:history="clr-namespace:GnarShredder.Views"
          xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
          mc:Ignorable="d"
@@ -245,6 +246,11 @@
                         CommandParameter="ImageGen"
                         Style="{StaticResource NavButtonStyle}"
                         Margin="10,5,10,5" />
+                <Button Content="🛠️ Tools"
+                        Command="{Binding SelectTabCommand}"
+                        CommandParameter="Tools"
+                        Style="{StaticResource NavButtonStyle}"
+                        Margin="10,5,10,5" />
             </StackPanel>
         </Border>
 
@@ -290,11 +296,11 @@
                                            <Style.Triggers>
                                                <DataTrigger Binding="{Binding Config.SelectedEngine}" Value="Opencode">
                                                    <Setter Property="Foreground" Value="Blue" />
-                                               </DataTrigger>
-                                           </Style.Triggers>
-                                       </Style>
-                                   </TextBlock.Style>
-                               </TextBlock>
+                                           </DataTrigger>
+                                  </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                         </StackPanel>
 
                         <!-- Center: Processing indicator or metadata -->
@@ -404,14 +410,21 @@
                                                          </Setter.Value>
                                              </Setter>
                                          </DataTrigger>
-                                     <DataTrigger Binding="{Binding SelectedTab}" Value="ImageGen">
+                                      <DataTrigger Binding="{Binding SelectedTab}" Value="ImageGen">
+                                          <Setter Property="Content">
+                                                  <Setter.Value>
+                                                              <imagegen:ImageGenView DataContext="{Binding ImageGenViewModel}" />
+                                                          </Setter.Value>
+                                              </Setter>
+                                          </DataTrigger>
+                                     <DataTrigger Binding="{Binding SelectedTab}" Value="Tools">
                                          <Setter Property="Content">
                                                  <Setter.Value>
-                                                             <imagegen:ImageGenView DataContext="{Binding ImageGenViewModel}" />
+                                                             <tools:ToolsView DataContext="{Binding ToolsViewModel}" />
                                                          </Setter.Value>
                                              </Setter>
                                          </DataTrigger>
-                                </Style.Triggers>
+                                 </Style.Triggers>
                             </Style>
                         </ContentControl.Style>
                 </ContentControl>

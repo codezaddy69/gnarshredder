@@ -1,56 +1,73 @@
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using UserControl = System.Windows.Controls.UserControl;
 using System.Windows.Forms;
 
 namespace GnarShredder.Views.Options;
 
-public partial class OptionsView : UserControl
-{
-    public OptionsView()
+    public partial class OptionsView : UserControl
     {
-        InitializeComponent();
-        Loaded += OptionsView_Loaded;
-        DataContextChanged += OptionsView_DataContextChanged;
-    }
+        private readonly DispatcherTimer _debounceTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(300),
+            IsEnabled = false
+        };
+
+        public OptionsView()
+        {
+            InitializeComponent();
+            Loaded += OptionsView_Loaded;
+            Unloaded += (s, e) => _debounceTimer.Stop();
+            DataContextChanged += OptionsView_DataContextChanged;
+            _debounceTimer.Tick += (s, e) =>
+            {
+                _debounceTimer.Stop();
+                try
+                {
+                    if (DataContext is ViewModels.OptionsViewModel vm)
+                        vm.Config.NvidiaApiKey = ApiKeyBox.Password;
+                }
+                catch (Exception ex)
+                {
+                    System.Console.WriteLine($"[ERROR] Failed to save API key: {ex.Message}");
+                }
+            };
+        }
 
     private void OptionsView_DataContextChanged(object sender, System.Windows.DependencyPropertyChangedEventArgs e)
     {
         System.Console.WriteLine($"[DEBUG] OptionsView DataContext changed from {e.OldValue?.GetType().Name} to {e.NewValue?.GetType().Name}");
     }
 
-private async void OptionsView_Loaded(object sender, System.Windows.RoutedEventArgs e)
-{
-        System.Console.WriteLine($"[DEBUG] OptionsView loaded, DataContext type: {DataContext?.GetType().Name}");
+        private void OptionsView_Loaded(object sender, System.Windows.RoutedEventArgs e)
+        {
+                System.Console.WriteLine($"[DEBUG] OptionsView loaded, DataContext type: {DataContext?.GetType().Name}");
 
-        // DataContext should be MainViewModel (inherited), get OptionsViewModel from it
-if (DataContext is ViewModels.MainViewModel mainVm)
-            {
-                System.Console.WriteLine($"[DEBUG] Got MainViewModel, setting DataContext to OptionsViewModel");
-                DataContext = mainVm.OptionsViewModel;
-                // Load NVIDIA models after DataContext is ready
-                var vm = DataContext as ViewModels.OptionsViewModel;
-                try { vm?.RefreshModelsAsync(); } catch (Exception ex) { System.Console.WriteLine($"[ERROR] RefreshModelsAsync failed: {ex.Message}"); } // fire‑and‑forget
-                // Populate API key in PasswordBox if present
-                if (vm != null)
+                // DataContext should be MainViewModel (inherited), get OptionsViewModel from it
+                if (DataContext is ViewModels.MainViewModel mainVm)
                 {
-                    ApiKeyBox.Password = vm.Config.NvidiaApiKey ?? string.Empty;
+                        System.Console.WriteLine($"[DEBUG] Got MainViewModel, setting DataContext to OptionsViewModel");
+                        DataContext = mainVm.OptionsViewModel;
+                        // Populate API key in PasswordBox if present (model refresh is handled by MainViewModel.SelectTab)
+                        if (DataContext is ViewModels.OptionsViewModel vm)
+                        {
+                                ApiKeyBox.Password = vm.Config.NvidiaApiKey ?? string.Empty;
+                        }
                 }
-            }
-            else if (DataContext is ViewModels.OptionsViewModel)
-            {
-                // Already set correctly
-var vm = DataContext as ViewModels.OptionsViewModel;
-try { vm?.RefreshModelsAsync(); } catch (Exception ex) { System.Console.WriteLine($"[ERROR] RefreshModelsAsync failed: {ex.Message}"); }
-                if (vm != null)
+                else if (DataContext is ViewModels.OptionsViewModel)
                 {
-                    ApiKeyBox.Password = vm.Config.NvidiaApiKey ?? string.Empty;
+                        // Already set correctly — just populate PasswordBox
+                        if (DataContext is ViewModels.OptionsViewModel vm)
+                        {
+                                ApiKeyBox.Password = vm.Config.NvidiaApiKey ?? string.Empty;
+                        }
                 }
-            }
-            else
-            {
-                System.Console.WriteLine($"[DEBUG] OptionsView DataContext is not OptionsViewModel! Type: {DataContext?.GetType().Name}");
-            }
-    }
+                else
+                {
+                        System.Console.WriteLine($"[DEBUG] OptionsView DataContext is not OptionsViewModel! Type: {DataContext?.GetType().Name}");
+                }
+        }
 
 private void OnBrowseClick(object sender, System.Windows.RoutedEventArgs e)
         {
@@ -127,14 +144,12 @@ private void OnBrowseClick(object sender, System.Windows.RoutedEventArgs e)
         }
     }
 
-    private void OnApiKeyPasswordChanged(object sender, System.EventArgs e)
-    {
-        var viewModel = DataContext as ViewModels.OptionsViewModel;
-        if (viewModel != null)
+        private void OnApiKeyPasswordChanged(object sender, System.EventArgs e)
         {
-            viewModel.Config.NvidiaApiKey = ApiKeyBox.Password;
+                // Debounce: restart timer on every keystroke — writes to config only after 300ms of no typing
+                _debounceTimer.Stop();
+                _debounceTimer.Start();
         }
-    }
 
     // Test method to verify bindings work
     private void OnTestButtonClick(object sender, System.Windows.RoutedEventArgs e)

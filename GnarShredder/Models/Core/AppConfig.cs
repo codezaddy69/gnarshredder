@@ -29,6 +29,12 @@ public class AppConfig : INotifyPropertyChanged
     private string _nvidiaModel = "openai/gpt-oss-120b";
     private string _nvidiaModelSort = "Alphabetical";
 
+    // Tool settings
+    private bool _toolsEnabled = false;
+    private string _customSystemPrompt = string.Empty;
+    private string _readToolScriptPath = string.Empty;
+    private bool _allowOutsideProjectRead = false;
+
     // Chat customization settings
     private string _chatFontFamily = "Segoe UI";
     private int _chatFontSize = 14;
@@ -112,6 +118,28 @@ public double Temperature
             set { _cliTimeoutSeconds = value; OnPropertyChanged(); }
         }
 
+        // Tool settings
+        public bool ToolsEnabled
+        {
+            get => _toolsEnabled;
+            set { if (_toolsEnabled != value) { _toolsEnabled = value; OnPropertyChanged(); } }
+        }
+        public string CustomSystemPrompt
+        {
+            get => _customSystemPrompt;
+            set { if (_customSystemPrompt != value) { _customSystemPrompt = value; OnPropertyChanged(); } }
+        }
+        public string ReadToolScriptPath
+        {
+            get => _readToolScriptPath;
+            set { if (_readToolScriptPath != value) { _readToolScriptPath = value; OnPropertyChanged(); } }
+        }
+        public bool AllowOutsideProjectRead
+        {
+            get => _allowOutsideProjectRead;
+            set { if (_allowOutsideProjectRead != value) { _allowOutsideProjectRead = value; OnPropertyChanged(); } }
+        }
+
         // New NVIDIA provider configuration
         public string ProviderName
         {
@@ -121,7 +149,14 @@ public double Temperature
         public string NvidiaApiKey
         {
             get => _nvidiaApiKey;
-            set { _nvidiaApiKey = value; OnPropertyChanged(); }
+            set
+            {
+                if (_nvidiaApiKey != value)
+                {
+                    _nvidiaApiKey = value;
+                    OnPropertyChanged();
+                }
+            }
         }
         public string NvidiaBaseUrl
         {

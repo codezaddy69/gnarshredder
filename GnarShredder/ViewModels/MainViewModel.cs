@@ -38,6 +38,7 @@ public class MainViewModel : INotifyPropertyChanged
     public ChatViewModel? ChatViewModel { get; }
     public ConsoleViewModel? ConsoleViewModel { get; }
     public ImageGenViewModel? ImageGenViewModel { get; }
+    public ToolsViewModel? ToolsViewModel { get; }
     public StatusBarViewModel? StatusBarViewModel { get; }
 
     public AppConfig Config => _config;
@@ -133,6 +134,9 @@ public class MainViewModel : INotifyPropertyChanged
 
                 ImageGenViewModel = new ImageGenViewModel(_config, _logger);
                 _logger.LogInfo("MainViewModel: ImageGenViewModel created", LogSource.System);
+
+                ToolsViewModel = new ToolsViewModel(_config, _logger);
+                _logger.LogInfo("MainViewModel: ToolsViewModel created", LogSource.System);
 
                 ChatViewModel = new ChatViewModel(_cliService, _config, _backgroundTaskService, _historyService, _logger);
                 _logger.LogInfo("MainViewModel: ChatViewModel created", LogSource.System);

@@ -125,7 +125,7 @@ public class ChatViewModel : ViewModelBase
         // Cancel any in-flight operation
         _currentOperationCts?.Cancel();
         _currentOperationCts?.Dispose();
-        _currentOperationCts = new CancellationTokenSource();
+        var cts = _currentOperationCts = new CancellationTokenSource();
 
 
         var userMessage = new ChatMessage
@@ -141,6 +141,19 @@ public class ChatViewModel : ViewModelBase
 
         try
         {
+            // Build conversation history from non-streaming, non-error messages
+            var history = ChatMessages
+                .Where(m => !m.IsStreaming && !m.IsError && !string.IsNullOrWhiteSpace(m.Content))
+                .ToList();
+
+            // Build system prompt for tool calling
+            string? systemPrompt = null;
+            if (_config.ToolsEnabled)
+            {
+                systemPrompt = string.IsNullOrWhiteSpace(_config.CustomSystemPrompt)
+                    ? Services.Tools.SystemPrompts.DefaultSystemPrompt
+                    : _config.CustomSystemPrompt;
+            }
 
             var response = await _cliService.ExecutePromptAsync(
                 userMessage.Content,
@@ -153,7 +166,9 @@ public class ChatViewModel : ViewModelBase
                         OnPropertyChanged(nameof(ChatMessages));
                     });
                 },
-                _currentOperationCts.Token);
+                cts.Token,
+                history,
+                systemPrompt);
 
 
             if (response != null)
@@ -225,8 +240,11 @@ public class ChatViewModel : ViewModelBase
         finally
         {
             IsProcessing = false;
-            _currentOperationCts?.Dispose();
-            _currentOperationCts = null;
+            cts?.Dispose();
+            if (ReferenceEquals(_currentOperationCts, cts))
+            {
+                _currentOperationCts = null;
+            }
         }
     }
 
@@ -269,8 +287,6 @@ public class ChatViewModel : ViewModelBase
             _consoleLogger.LogWarning("[STREAM] Received null or empty stream event", LogSource.Chat);
             return;
         }
-
-        _consoleLogger.LogInfo($"[STREAM] Processing stream event: {streamEvent.Substring(0, Math.Min(50, streamEvent.Length))}...", LogSource.Chat);
 
         if (streamEvent.StartsWith("EVENT:"))
         {

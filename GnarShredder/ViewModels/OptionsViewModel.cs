@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Linq;
 using System.Windows.Input;
 using System.Collections.Generic;
+using System.Threading;
 
 using GnarShredder.Models.Core;
 using GnarShredder.ViewModels.Shared;
@@ -22,10 +23,11 @@ public enum ModelSortOption
     NewestFirst,
     Owner
 }
-public class OptionsViewModel : ViewModelBase
+    public class OptionsViewModel : ViewModelBase
     {
         private readonly AppConfig _config;
         private readonly ConsoleLogger _consoleLogger;
+        private int _refreshBusy;
 
         public OptionsViewModel(AppConfig config, ConsoleLogger consoleLogger)
         {
@@ -46,9 +48,9 @@ public class OptionsViewModel : ViewModelBase
 
         private async void Config_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            _consoleLogger.LogInfo($"Config changed: {e.PropertyName}", LogSource.System);
-            // Refresh models when provider, API key, or model sort changes
-            if (e.PropertyName == nameof(Config.ProviderName) || e.PropertyName == nameof(Config.NvidiaModelSort) || e.PropertyName == nameof(Config.NvidiaApiKey))
+            _consoleLogger?.LogInfo($"Config changed: {e.PropertyName}", LogSource.System);
+            // Refresh models when provider or model sort changes (NOT on API key changes — those are debounced in the view layer)
+            if (e.PropertyName == nameof(Config.ProviderName) || e.PropertyName == nameof(Config.NvidiaModelSort))
             {
                 await RefreshModelsAsync();
             }
@@ -79,7 +81,21 @@ public class OptionsViewModel : ViewModelBase
 
         public async System.Threading.Tasks.Task RefreshModelsAsync()
         {
-            AvailableModels.Clear();
+            if (Interlocked.CompareExchange(ref _refreshBusy, 1, 0) != 0)
+            {
+                _consoleLogger?.LogInfo("Model refresh already in progress, skipping", LogSource.System);
+                return;
+            }
+            try
+            {
+                _ = System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => AvailableModels.Clear());
+            }
+            catch
+            {
+                Interlocked.Exchange(ref _refreshBusy, 0);
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(_config.NvidiaApiKey))
             {
                 _consoleLogger.LogWarning("Cannot load models - NVIDIA API key missing", LogSource.System);
@@ -109,13 +125,17 @@ public class OptionsViewModel : ViewModelBase
                 }
                 foreach (var model in sorted.Take(max))
                 {
-                    AvailableModels.Add(model.Id);
+                    _ = System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => AvailableModels.Add(model.Id));
                 }
-                _consoleLogger.LogInfo($"Loaded {AvailableModels.Count} model(s) from NVIDIA", LogSource.System);
+                _consoleLogger?.LogInfo($"Loaded {AvailableModels.Count} model(s) from NVIDIA", LogSource.System);
             }
             catch (Exception ex)
             {
-                _consoleLogger.LogError($"Failed to load models: {ex.Message}", LogSource.System);
+                _consoleLogger?.LogError($"Failed to load models: {ex.Message}", LogSource.System);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _refreshBusy, 0);
             }
         }
 
