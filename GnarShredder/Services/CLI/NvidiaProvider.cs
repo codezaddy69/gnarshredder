@@ -215,6 +215,24 @@ public class NvidiaProvider : ICliProvider
                     required = new[] { "path" }
                 })
             ));
+
+            options.Tools.Add(ChatTool.CreateFunctionTool(
+                functionName: "list_directory",
+                functionDescription: "List files and folders in a directory. Returns name, type (file/dir), size in bytes, and last modified date for each entry. Use this when the user asks what's in a folder or wants to browse the project structure.",
+                functionParameters: BinaryData.FromObjectAsJson(new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        path = new
+                        {
+                            type = "string",
+                            description = "Path to the directory. Use a relative path from the project directory or an absolute path."
+                        }
+                    },
+                    required = new[] { "path" }
+                })
+            ));
         }
 
         return options;
@@ -301,13 +319,19 @@ public class NvidiaProvider : ICliProvider
             var path = ExtractPathFromArgs(tc.ArgumentsBuilder.ToString());
             string result;
 
-            if (!string.IsNullOrEmpty(path))
+            if (string.IsNullOrEmpty(path))
             {
-                result = ReadFileWithSecurity(path, workingDirectory);
+                result = $"Error: No path provided to {tc.Name} tool.";
             }
-            else
+            else switch (tc.Name)
             {
-                result = "Error: No path provided to read_file tool.";
+                case "list_directory":
+                    result = ListDirectoryWithSecurity(path, workingDirectory);
+                    break;
+                case "read_file":
+                default:
+                    result = ReadFileWithSecurity(path, workingDirectory);
+                    break;
             }
 
             messages.Add(new ToolChatMessage(tc.ToolCallId, result));
@@ -427,6 +451,87 @@ public class NvidiaProvider : ICliProvider
         catch (IOException ex)
         {
             return $"Error reading file: {ex.Message}";
+        }
+    }
+
+    private string ListDirectoryWithSecurity(string path, string? workingDirectory)
+    {
+        try
+        {
+            string resolvedPath;
+
+            if (Path.IsPathRooted(path))
+            {
+                resolvedPath = Path.GetFullPath(path);
+            }
+            else if (!string.IsNullOrEmpty(workingDirectory))
+            {
+                resolvedPath = Path.GetFullPath(Path.Combine(workingDirectory, path));
+            }
+            else
+            {
+                resolvedPath = Path.GetFullPath(path);
+            }
+
+            // Security check: prevent directory traversal outside project directory
+            if (!_config.AllowOutsideProjectRead && !string.IsNullOrEmpty(_config.ProjectDirectory))
+            {
+                var projectDir = Path.GetFullPath(_config.ProjectDirectory);
+                if (!resolvedPath.StartsWith(projectDir, StringComparison.OrdinalIgnoreCase))
+                {
+                    _logger?.LogWarning($"[SECURITY] Blocked directory listing outside project directory: {resolvedPath}", LogSource.AI);
+                    return $"Error: Access denied. Path '{path}' is outside the project directory.";
+                }
+            }
+
+            // Check for path traversal patterns
+            if (resolvedPath.Contains(".." + Path.DirectorySeparatorChar) || resolvedPath.Contains(".." + Path.AltDirectorySeparatorChar))
+            {
+                return "Error: Path traversal detected ('..'). Access denied.";
+            }
+
+            if (!Directory.Exists(resolvedPath))
+            {
+                return $"Error: Directory not found: {resolvedPath}";
+            }
+
+            var entries = new List<object>();
+
+            foreach (var dir in Directory.GetDirectories(resolvedPath))
+            {
+                var dirInfo = new DirectoryInfo(dir);
+                entries.Add(new
+                {
+                    name = dirInfo.Name,
+                    type = "directory",
+                    size = (long)0,
+                    lastModified = dirInfo.LastWriteTimeUtc.ToString("O")
+                });
+            }
+
+            foreach (var file in Directory.GetFiles(resolvedPath))
+            {
+                var fileInfo = new FileInfo(file);
+                entries.Add(new
+                {
+                    name = fileInfo.Name,
+                    type = "file",
+                    size = fileInfo.Length,
+                    lastModified = fileInfo.LastWriteTimeUtc.ToString("O")
+                });
+            }
+
+            var json = JsonSerializer.Serialize(entries, new JsonSerializerOptions { WriteIndented = true });
+            _logger?.LogInfo($"[API] Listed directory: {resolvedPath} ({entries.Count} entries)", LogSource.AI);
+            return json;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return $"Error: Access denied to directory: {path}";
+        }
+        catch (IOException ex)
+        {
+            return $"Error listing directory: {ex.Message}";
         }
     }
 

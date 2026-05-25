@@ -33,6 +33,7 @@ public class ChatViewModel : ViewModelBase
     private object _processingContent = "🌀 Processing...";
     private CancellationTokenSource? _currentOperationCts;
     private string _currentSessionId = string.Empty;
+    private Guid _currentSessionFileGuid = Guid.NewGuid();
     private int _totalTokens = 0;
     private double _totalCost = 0.0;
 
@@ -206,6 +207,15 @@ public class ChatViewModel : ViewModelBase
                     }
                 }
 
+                // Generate a local session ID if the API didn't provide one
+                if (string.IsNullOrEmpty(_currentSessionId))
+                {
+                    var newId = Guid.NewGuid().ToString("N")[..8];
+                    CurrentSessionId = newId;
+                    _config.SessionId = newId;
+                    _consoleLogger.LogInfo($"Generated local session ID: {newId}", LogSource.Chat);
+                }
+
                 _consoleLogger.LogInfo($"Response received ({response.TokenCount ?? 0} tokens): {response.Content.Substring(0, Math.Min(100, response.Content.Length))}...", LogSource.Chat);
                 _consoleLogger.LogInfo($"[RECEIVE] AI response received ({response.Content.Length} chars)", LogSource.Chat);
 
@@ -213,6 +223,8 @@ public class ChatViewModel : ViewModelBase
 
                 OnPropertyChanged(nameof(ChatMessages));
 
+                // Auto-save after each successful response
+                SaveCurrentSession();
             }
         }
         catch (OperationCanceledException)
@@ -520,6 +532,20 @@ public class ChatViewModel : ViewModelBase
         }
     }
 
+    private void SaveCurrentSession()
+    {
+        var session = new Models.ChatSession
+        {
+            Id = _currentSessionFileGuid,
+            Title = $"Session {_currentSessionId}",
+            Messages = new System.Collections.ObjectModel.ObservableCollection<Models.Core.ChatMessage>(ChatMessages),
+            TokenCount = _totalTokens,
+            Cost = _totalCost
+        };
+        _historyService.SaveChatSession(session);
+        _consoleLogger.LogInfo($"[AUTO-SAVE] Session saved ({ChatMessages.Count} msgs)", LogSource.Chat);
+    }
+
     private void ClearChat()
     {
             _consoleLogger.LogInfo("Clearing entire chat history", LogSource.Chat);
@@ -527,20 +553,14 @@ public class ChatViewModel : ViewModelBase
             if (true)
         {
             // Save to history
-            var session = new Models.ChatSession
-            {
-                Title = $"Session {_currentSessionId}",
-                Messages = new System.Collections.ObjectModel.ObservableCollection<Models.Core.ChatMessage>(ChatMessages),
-                TokenCount = _totalTokens,
-                Cost = _totalCost
-            };
-            _historyService.SaveChatSession(session);
+            SaveCurrentSession();
 
             DumpChatToFile();
             ChatMessages.Clear();
             _totalTokens = 0;
             _totalCost = 0.0;
             _currentSessionId = string.Empty;
+            _currentSessionFileGuid = Guid.NewGuid();
             _config.SessionId = string.Empty; // End session on clear
             OnPropertyChanged(nameof(TokenDisplay));
             OnPropertyChanged(nameof(CurrentSessionId));

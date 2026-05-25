@@ -3,29 +3,29 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
 using GnarShredder.Models;
+using GnarShredder.Models.Core;
 
 namespace GnarShredder.Services
 {
     public class HistoryService
     {
-        private readonly string _historyDir;
-        private readonly string _sessionsDir;
-        private readonly string _commandsFile;
+        private readonly AppConfig _config;
 
-        public HistoryService()
+        public HistoryService(AppConfig config)
         {
-            _historyDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GnarShredder", "history");
-            _sessionsDir = Path.Combine(_historyDir, "sessions");
-            _commandsFile = Path.Combine(_historyDir, "shell_commands.json");
-
-            Directory.CreateDirectory(_sessionsDir);
+            _config = config ?? throw new ArgumentNullException(nameof(config));
         }
+
+        private string HistoryDir => Path.Combine(_config.ProjectDirectory, ".gnar-history");
+        private string SessionsDir => Path.Combine(HistoryDir, "sessions");
+        private string CommandsFile => Path.Combine(HistoryDir, "shell_commands.json");
 
         public void SaveChatSession(ChatSession session)
         {
+            if (string.IsNullOrWhiteSpace(_config.ProjectDirectory)) return;
+            Directory.CreateDirectory(SessionsDir);
             var fileName = $"{session.Id}.json";
-            var filePath = Path.Combine(_sessionsDir, fileName);
-
+            var filePath = Path.Combine(SessionsDir, fileName);
             var json = JsonSerializer.Serialize(session, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(filePath, json);
         }
@@ -33,10 +33,10 @@ namespace GnarShredder.Services
         public ObservableCollection<ChatSession> LoadChatSessions()
         {
             var sessions = new ObservableCollection<ChatSession>();
+            if (string.IsNullOrWhiteSpace(_config.ProjectDirectory)) return sessions;
+            if (!Directory.Exists(SessionsDir)) return sessions;
 
-            if (!Directory.Exists(_sessionsDir)) return sessions;
-
-            foreach (var file in Directory.GetFiles(_sessionsDir, "*.json"))
+            foreach (var file in Directory.GetFiles(SessionsDir, "*.json"))
             {
                 try
                 {
@@ -55,20 +55,22 @@ namespace GnarShredder.Services
 
         public void LogShellCommand(ShellCommand command)
         {
+            if (string.IsNullOrWhiteSpace(_config.ProjectDirectory)) return;
+            Directory.CreateDirectory(HistoryDir);
             var commands = LoadShellCommands();
             commands.Add(command);
-
             var json = JsonSerializer.Serialize(commands, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(_commandsFile, json);
+            File.WriteAllText(CommandsFile, json);
         }
 
         public ObservableCollection<ShellCommand> LoadShellCommands()
         {
-            if (!File.Exists(_commandsFile)) return new ObservableCollection<ShellCommand>();
+            if (string.IsNullOrWhiteSpace(_config.ProjectDirectory)) return new ObservableCollection<ShellCommand>();
+            if (!File.Exists(CommandsFile)) return new ObservableCollection<ShellCommand>();
 
             try
             {
-                var json = File.ReadAllText(_commandsFile);
+                var json = File.ReadAllText(CommandsFile);
                 return JsonSerializer.Deserialize<ObservableCollection<ShellCommand>>(json) ?? new ObservableCollection<ShellCommand>();
             }
             catch

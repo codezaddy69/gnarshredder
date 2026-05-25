@@ -1,3 +1,4 @@
+using System;
 using System.Collections.ObjectModel;
 using System.Windows;
 using GnarShredder.Models;
@@ -14,15 +15,15 @@ namespace GnarShredder.ViewModels
         public ObservableCollection<ChatSession> ChatSessions { get; } = new();
         public ObservableCollection<ShellCommand> ShellCommands { get; } = new();
 
-        public HistoryViewModel(MainViewModel mainViewModel)
+        public HistoryViewModel(MainViewModel mainViewModel, HistoryService historyService)
         {
             _mainViewModel = mainViewModel;
-            _historyService = new HistoryService();
+            _historyService = historyService ?? throw new ArgumentNullException(nameof(historyService));
 
             LoadHistory();
         }
 
-        private void LoadHistory()
+        public void LoadHistory()
         {
             ChatSessions.Clear();
             foreach (var session in _historyService.LoadChatSessions())

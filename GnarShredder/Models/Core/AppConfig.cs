@@ -175,6 +175,19 @@ public string NvidiaModel
             set { _nvidiaModelSort = value; OnPropertyChanged(); }
         }
 
+        private string _nvidiaImageGenModel = "qwen-image";
+        public string NvidiaImageGenModel
+        {
+            get => _nvidiaImageGenModel;
+            set { if (_nvidiaImageGenModel != value) { _nvidiaImageGenModel = value; OnPropertyChanged(); } }
+        }
+
+        private string _nvidiaImageGenBaseUrl = "";
+        public string NvidiaImageGenBaseUrl
+        {
+            get => string.IsNullOrWhiteSpace(_nvidiaImageGenBaseUrl) ? NvidiaBaseUrl : _nvidiaImageGenBaseUrl;
+            set { if (_nvidiaImageGenBaseUrl != value) { _nvidiaImageGenBaseUrl = value; OnPropertyChanged(); } }
+        }
 
     // Chat customization properties
     public string ChatFontFamily

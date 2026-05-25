@@ -35,6 +35,17 @@
 <ComboBox Style="{StaticResource DarkComboBoxStyle}" Margin="0,0,0,20"
                         ItemsSource="{Binding AvailableModels}" SelectedItem="{Binding Config.NvidiaModel, Mode=TwoWay}"/>
 
+            <TextBlock Text="Image Gen Model" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
+<ComboBox Style="{StaticResource DarkComboBoxStyle}" Margin="0,0,0,20"
+                      SelectedValue="{Binding Config.NvidiaImageGenModel}" SelectedValuePath="Tag">
+                <ComboBoxItem Content="Qwen Image" Tag="qwen-image" />
+                <ComboBoxItem Content="Qwen Image 2512" Tag="qwen-image-2512" />
+                <ComboBoxItem Content="FLUX.2 Klein 4B" Tag="flux.2-klein-4b" />
+                <ComboBoxItem Content="Stable Diffusion 3.5 Large" Tag="stabilityai/stable-diffusion-3.5-large" />
+                <ComboBoxItem Content="FLUX.1 Schnell" Tag="black-forest-labs/flux.1-schnell" />
+                <ComboBoxItem Content="FLUX.1 Dev" Tag="black-forest-labs/flux.1-dev" />
+            </ComboBox>
+
             <!-- Sort models dropdown -->
             <TextBlock Text="Sort models by" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
             <ComboBox Style="{StaticResource DarkComboBoxStyle}" Margin="0,0,0,20"

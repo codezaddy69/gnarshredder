@@ -277,7 +277,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <!-- Session ID & Engine/Model -->
+                        <!-- Engine/Model (always shown) -->
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,20,0">
                             <TextBlock Text="{Binding ActiveEngineDisplay}"
                                        FontWeight="SemiBold"
@@ -285,45 +285,47 @@
                                        Foreground="{StaticResource AccentBrush}"
                                        VerticalAlignment="Center" />
 
-                               <!-- Active Session ID Display -->
-                               <TextBlock Text="{Binding ActiveSessionDisplay}"
-                                          FontSize="11"
-                                          VerticalAlignment="Center"
-                                          Margin="15,0,0,0">
-                                   <TextBlock.Style>
-                                       <Style TargetType="TextBlock">
-                                           <Setter Property="Foreground" Value="Green" />
-                                           <Style.Triggers>
-                                               <DataTrigger Binding="{Binding Config.SelectedEngine}" Value="Opencode">
-                                                   <Setter Property="Foreground" Value="Blue" />
-                                           </DataTrigger>
+                            <!-- Active Session ID Display (Chat tab only) -->
+                            <TextBlock Text="{Binding ActiveSessionDisplay}"
+                                       FontSize="11"
+                                       VerticalAlignment="Center"
+                                       Margin="15,0,0,0"
+                                       Visibility="{Binding IsChatTab, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="Green" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Config.SelectedEngine}" Value="Opencode">
+                                                <Setter Property="Foreground" Value="Blue" />
+                                        </DataTrigger>
                                   </Style.Triggers>
                                         </Style>
                                     </TextBlock.Style>
-                                </TextBlock>
+                            </TextBlock>
                         </StackPanel>
 
                         <!-- Center: Processing indicator or metadata -->
                          <Grid Grid.Column="1" HorizontalAlignment="Center">
-                              <!-- Processing indicator (visible when IsProcessing) -->
-                               <ContentControl Content="{Binding ChatViewModel.ProcessingContent}"
+                              <!-- Processing indicator (visible when processing) -->
+                               <ContentControl Content="{Binding ActiveTabProcessingContent}"
                                                FontSize="12"
                                                Foreground="{StaticResource AccentBrush}"
                                                VerticalAlignment="Center"
-                                               Visibility="{Binding ChatViewModel.IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                               Visibility="{Binding ActiveTabIsProcessing, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                             <!-- Metadata (visible when NOT processing) -->
                               <StackPanel Orientation="Horizontal"
-                                         Visibility="{Binding ChatViewModel.IsProcessing, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                                  <TextBlock Text="{Binding ChatViewModel.TokenDisplay}"
+                                         Visibility="{Binding ActiveTabIsProcessing, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                  <TextBlock Text="{Binding ActiveTabTokenDisplay}"
                                              FontSize="12"
                                              Foreground="{StaticResource TextBrush}"
                                              VerticalAlignment="Center" />
                              </StackPanel>
                         </Grid>
 
-                        <!-- Temperature control -->
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="10,0">
+                        <!-- Temperature control (Chat tab only) -->
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="10,0"
+                                    Visibility="{Binding IsChatTab, Converter={StaticResource BoolToVisibilityConverter}}">
                             <TextBlock Text="Temp:"
                                        FontSize="12"
                                        Foreground="{StaticResource TextDimBrush}"
@@ -342,32 +344,31 @@
                                      CaretBrush="{StaticResource TextBrush}" />
                         </StackPanel>
 
-                        <!-- Copy All button -->
+                        <!-- Chat-tab-only buttons -->
                         <Button Grid.Column="3"
                                 Content="📋 Copy All"
                                 Command="{Binding CopyAllChatCommand}"
                                 Style="{StaticResource GlassButtonStyle}"
                                 Padding="8,4"
                                 FontSize="12"
-                                Margin="5,0" />
-
-                        <!-- Compact button -->
+                                Margin="5,0"
+                                Visibility="{Binding IsChatTab, Converter={StaticResource BoolToVisibilityConverter}}" />
                         <Button Grid.Column="4"
                                 Content="🗜️ Compact"
                                 Command="{Binding CompactChatCommand}"
                                 Style="{StaticResource GlassButtonStyle}"
                                 Padding="8,4"
                                 FontSize="12"
-                                Margin="5,0" />
-
-                        <!-- Clear button -->
+                                Margin="5,0"
+                                Visibility="{Binding IsChatTab, Converter={StaticResource BoolToVisibilityConverter}}" />
                         <Button Grid.Column="5"
                                 Content="🗑️ Clear"
                                 Command="{Binding ClearChatCommand}"
                                 Style="{StaticResource GlassButtonStyle}"
                                 Padding="8,4"
                                 FontSize="12"
-                                Margin="5,0" />
+                                Margin="5,0"
+                                Visibility="{Binding IsChatTab, Converter={StaticResource BoolToVisibilityConverter}}" />
                     </Grid>
                 </Border>
 

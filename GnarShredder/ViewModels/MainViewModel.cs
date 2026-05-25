@@ -85,9 +85,62 @@ public class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool IsChatTab => _selectedTab == "Chat";
+    public bool IsImageGenTab => _selectedTab == "ImageGen";
+
+    public string ActiveTabTokenDisplay
+    {
+        get
+        {
+            switch (_selectedTab)
+            {
+                case "Chat":
+                    return ChatViewModel?.TokenDisplay ?? "";
+                case "ImageGen":
+                    return ImageGenViewModel?.TokenDisplay ?? "";
+                default:
+                    return "";
+            }
+        }
+    }
+
+    public bool ActiveTabIsProcessing
+    {
+        get
+        {
+            switch (_selectedTab)
+            {
+                case "Chat":
+                    return ChatViewModel?.IsProcessing ?? false;
+                case "ImageGen":
+                    return ImageGenViewModel?.IsGenerating ?? false;
+                default:
+                    return false;
+            }
+        }
+    }
+
+    public object ActiveTabProcessingContent
+    {
+        get
+        {
+            switch (_selectedTab)
+            {
+                case "Chat":
+                    return ChatViewModel?.ProcessingContent ?? "🌀 Processing...";
+                case "ImageGen":
+                    return "🔄 Generating...";
+                default:
+                    return "";
+            }
+        }
+    }
+
     public ICommand SelectTabCommand { get; }
     public ICommand SaveConfigCommand { get; }
     public ICommand CopyAllChatCommand { get; }
+    public ICommand ClearChatCommand { get; }
+    public ICommand CompactChatCommand { get; }
 
     public MainViewModel(AppConfig config, ICliProvider cliProvider, ConsoleLogger logger, BackgroundTaskService backgroundTaskService, HistoryService historyService)
         {
@@ -119,7 +172,7 @@ public class MainViewModel : INotifyPropertyChanged
                 OptionsViewModel = new OptionsViewModel(_config, _logger);
                 _logger.LogInfo("MainViewModel: OptionsViewModel created", LogSource.System);
 
-                HistoryViewModel = new HistoryViewModel(this);
+                HistoryViewModel = new HistoryViewModel(this, _historyService);
                 _logger.LogInfo("MainViewModel: HistoryViewModel created", LogSource.System);
 
                 // Connect logger to the shared ConsoleLog collection so UI sees all logs
@@ -145,7 +198,21 @@ public class MainViewModel : INotifyPropertyChanged
                 SelectTabCommand = new RelayCommand<string>(SelectTab);
                 SaveConfigCommand = new RelayCommand(SaveConfig);
                 CopyAllChatCommand = new RelayCommand(CopyAllChat);
+                ClearChatCommand = new RelayCommand(() => ChatViewModel?.ClearChatCommand.Execute(null));
+                CompactChatCommand = new RelayCommand(() => ChatViewModel?.CompactChatCommand.Execute(null));
                 _logger.LogInfo("MainViewModel: commands initialized", LogSource.System);
+
+                // Refresh header when sub‑VM properties change
+                ChatViewModel!.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(ChatViewModel.TokenDisplay) || e.PropertyName == nameof(ChatViewModel.IsProcessing))
+                        RefreshTabHeader();
+                };
+                ImageGenViewModel!.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(ImageGenViewModel.TokenDisplay) || e.PropertyName == nameof(ImageGenViewModel.IsGenerating))
+                        RefreshTabHeader();
+                };
 
                 // React to config changes – UI updates + auto-persist
                 _config.PropertyChanged += (s, e) =>
@@ -169,9 +236,19 @@ public class MainViewModel : INotifyPropertyChanged
             }
     }
 
+    private void RefreshTabHeader()
+    {
+        OnPropertyChanged(nameof(ActiveTabTokenDisplay));
+        OnPropertyChanged(nameof(ActiveTabIsProcessing));
+        OnPropertyChanged(nameof(ActiveTabProcessingContent));
+        OnPropertyChanged(nameof(IsChatTab));
+        OnPropertyChanged(nameof(IsImageGenTab));
+    }
+
     private void SelectTab(string tab)
     {
         SelectedTab = tab ?? "Chat";
+        RefreshTabHeader();
 
         // Refresh models when Options tab is opened
         if (tab == "Options" && OptionsViewModel != null)
@@ -189,6 +266,13 @@ public class MainViewModel : INotifyPropertyChanged
                     _logger.LogError($"Failed to refresh models: {ex.Message}", LogSource.System);
                 }
             });
+        }
+
+        // Refresh history from disk when History tab is opened
+        if (tab == "History" && HistoryViewModel != null)
+        {
+            _logger.LogInfo("History tab opened, reloading from disk", LogSource.System);
+            HistoryViewModel.LoadHistory();
         }
     }
 

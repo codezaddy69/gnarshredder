@@ -23,9 +23,17 @@ public class ImageGenViewModel : ViewModelBase
     private readonly HttpClient _httpClient;
 
     private string _inputText = string.Empty;
+    private string _negativePrompt = string.Empty;
     private bool _isGenerating;
     private double _zoomLevel = 1.0;
     private GeneratedImage? _selectedImage;
+    private string _statusText = string.Empty;
+    private string _aspectRatio = "1:1";
+    private int _imageWidth = 1024;
+    private int _imageHeight = 1024;
+    private int _numImages = 1;
+    private int _estimatedTokens;
+    private double _estimatedCost;
 
     public ObservableCollection<ChatMessage> Messages { get; } = new();
     public ObservableCollection<GeneratedImage> Images { get; } = new();
@@ -34,6 +42,12 @@ public class ImageGenViewModel : ViewModelBase
     {
         get => _inputText;
         set => SetProperty(ref _inputText, value);
+    }
+
+    public string NegativePrompt
+    {
+        get => _negativePrompt;
+        set => SetProperty(ref _negativePrompt, value);
     }
 
     public bool IsGenerating
@@ -61,6 +75,79 @@ public class ImageGenViewModel : ViewModelBase
         set => SetProperty(ref _selectedImage, value);
     }
 
+    public string StatusText
+    {
+        get => _statusText;
+        set => SetProperty(ref _statusText, value);
+    }
+
+    public string AspectRatio
+    {
+        get => _aspectRatio;
+        set
+        {
+            if (SetProperty(ref _aspectRatio, value))
+                ApplyAspectRatio(value);
+        }
+    }
+
+    public int ImageWidth
+    {
+        get => _imageWidth;
+        set
+        {
+            if (SetProperty(ref _imageWidth, Math.Clamp(value, 256, 2048)))
+                UpdateEstimatedTokens();
+        }
+    }
+
+    public int ImageHeight
+    {
+        get => _imageHeight;
+        set
+        {
+            if (SetProperty(ref _imageHeight, Math.Clamp(value, 256, 2048)))
+                UpdateEstimatedTokens();
+        }
+    }
+
+    public int NumImages
+    {
+        get => _numImages;
+        set
+        {
+            if (SetProperty(ref _numImages, Math.Clamp(value, 1, 4)))
+                UpdateEstimatedTokens();
+        }
+    }
+
+    public int EstimatedTokens
+    {
+        get => _estimatedTokens;
+        set => SetProperty(ref _estimatedTokens, value);
+    }
+
+    public double EstimatedCost
+    {
+        get => _estimatedCost;
+        set => SetProperty(ref _estimatedCost, value);
+    }
+
+    public string SelectedImageGenModel
+    {
+        get => _config.NvidiaImageGenModel;
+        set
+        {
+            if (_config.NvidiaImageGenModel != value)
+            {
+                _config.NvidiaImageGenModel = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string TokenDisplay => $"Tokens: ~{_estimatedTokens} | Cost: ${_estimatedCost:F4} (est)";
+
     public AppConfig Config => _config;
 
     public ICommand GenerateCommand { get; }
@@ -81,6 +168,8 @@ public class ImageGenViewModel : ViewModelBase
             ZoomOutCommand = new RelayCommand(() => ZoomLevel -= 0.25);
             ZoomResetCommand = new RelayCommand(() => ZoomLevel = 1.0);
 
+            ApplyAspectRatio("1:1");
+
             _logger.LogInfo("ImageGenViewModel initialized", LogSource.System);
         }
         catch (Exception ex)
@@ -90,28 +179,57 @@ public class ImageGenViewModel : ViewModelBase
         }
     }
 
+    private void ApplyAspectRatio(string ratio)
+    {
+        switch (ratio)
+        {
+            case "1:1": ImageWidth = 1024; ImageHeight = 1024; break;
+            case "16:9": ImageWidth = 1344; ImageHeight = 756; break;
+            case "9:16": ImageWidth = 756; ImageHeight = 1344; break;
+            case "4:3": ImageWidth = 1216; ImageHeight = 912; break;
+            case "3:4": ImageWidth = 912; ImageHeight = 1216; break;
+            case "3:2": ImageWidth = 1152; ImageHeight = 768; break;
+            case "2:3": ImageWidth = 768; ImageHeight = 1152; break;
+        }
+        UpdateEstimatedTokens();
+    }
+
+    private void UpdateEstimatedTokens()
+    {
+        var wordCount = (InputText?.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length ?? 0)
+                      + (NegativePrompt?.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length ?? 0);
+        var imagePixels = (double)_imageWidth * _imageHeight;
+        var pixelTokens = imagePixels / 750.0;
+        EstimatedTokens = (int)(wordCount * 1.3 + pixelTokens * _numImages);
+        EstimatedCost = EstimatedTokens * 0.0001;
+        OnPropertyChanged(nameof(TokenDisplay));
+    }
+
     private async void Generate()
     {
         var prompt = InputText.Trim();
         if (string.IsNullOrWhiteSpace(prompt)) return;
 
-        Messages.Add(new ChatMessage { Role = "User", Content = prompt });
-        InputText = string.Empty;
+        StatusText = "";
         IsGenerating = true;
+        OnPropertyChanged(nameof(TokenDisplay));
 
         try
         {
             _logger.LogInfo($"[ImageGen] Generating image for: {prompt}", LogSource.Chat);
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"{_config.NvidiaBaseUrl}/images/generations");
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{_config.NvidiaImageGenBaseUrl}/images/generations");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _config.NvidiaApiKey);
 
             var body = new
             {
-                model = _config.NvidiaModel,
+                model = _config.NvidiaImageGenModel,
                 prompt,
-                n = 1,
-                response_format = "b64_json"
+                n = _numImages,
+                response_format = "b64_json",
+                negative_prompt = string.IsNullOrWhiteSpace(NegativePrompt) ? null : NegativePrompt,
+                width = _imageWidth,
+                height = _imageHeight
             };
             request.Content = new StringContent(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
 
@@ -120,66 +238,70 @@ public class ImageGenViewModel : ViewModelBase
 
             var json = await response.Content.ReadAsStringAsync();
             using var doc = JsonDocument.Parse(json);
-            var data = doc.RootElement.GetProperty("data")[0];
+            var data = doc.RootElement.GetProperty("data");
 
-            BitmapSource? bitmap = null;
-            string? imageUrl = null;
-
-            if (data.TryGetProperty("b64_json", out var b64))
+            int generatedCount = 0;
+            for (int i = 0; i < data.GetArrayLength(); i++)
             {
-                var bytes = Convert.FromBase64String(b64.GetString()!);
-                using var ms = new MemoryStream(bytes);
-                bitmap = BitmapFrame.Create(ms, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                var item = data[i];
+
+                BitmapSource? bitmap = null;
+                string? imageUrl = null;
+
+                if (item.TryGetProperty("b64_json", out var b64))
+                {
+                    var bytes = Convert.FromBase64String(b64.GetString()!);
+                    using var ms = new MemoryStream(bytes);
+                    bitmap = BitmapFrame.Create(ms, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                }
+                else if (item.TryGetProperty("url", out var url))
+                {
+                    imageUrl = url.GetString();
+                    using var imgResponse = await _httpClient.GetAsync(imageUrl);
+                    imgResponse.EnsureSuccessStatusCode();
+                    using var imgStream = await imgResponse.Content.ReadAsStreamAsync();
+                    using var ms = new MemoryStream();
+                    await imgStream.CopyToAsync(ms);
+                    ms.Position = 0;
+                    bitmap = BitmapFrame.Create(ms, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                }
+
+                if (bitmap != null)
+                {
+                    var generated = new GeneratedImage
+                    {
+                        Prompt = prompt,
+                        ImageSource = bitmap,
+                        ImageUrl = imageUrl
+                    };
+                    Images.Insert(0, generated);
+                    if (i == 0) SelectedImage = generated;
+                    generatedCount++;
+                }
             }
-            else if (data.TryGetProperty("url", out var url))
-            {
-                imageUrl = url.GetString();
-                using var imgResponse = await _httpClient.GetAsync(imageUrl);
-                imgResponse.EnsureSuccessStatusCode();
-                using var imgStream = await imgResponse.Content.ReadAsStreamAsync();
-                using var ms = new MemoryStream();
-                await imgStream.CopyToAsync(ms);
-                ms.Position = 0;
-                bitmap = BitmapFrame.Create(ms, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-            }
 
-            var generated = new GeneratedImage
-            {
-                Prompt = prompt,
-                ImageSource = bitmap,
-                ImageUrl = imageUrl
-            };
-
-            Images.Insert(0, generated);
-            SelectedImage = generated;
-
-            Messages.Add(new ChatMessage
-            {
-                Role = "Assistant",
-                Content = $"Generated image: {prompt}",
-                Timestamp = DateTime.UtcNow
-            });
-
-            _logger.LogInfo($"[ImageGen] Image generated successfully ({bitmap?.PixelWidth}x{bitmap?.PixelHeight})", LogSource.Chat);
+            StatusText = $"Generated {generatedCount} image(s) at {_imageWidth}×{_imageHeight} ✓";
+            _logger.LogInfo($"[ImageGen] {generatedCount} image(s) generated successfully ({_imageWidth}x{_imageHeight})", LogSource.Chat);
         }
         catch (HttpRequestException ex)
         {
+            StatusText = $"❌ API error: {ex.Message}";
             _logger.LogError($"[ImageGen] API request failed: {ex.Message}", LogSource.Chat);
-            Messages.Add(new ChatMessage { Role = "System", Content = $"Error: {ex.Message}", IsError = true });
         }
         catch (JsonException ex)
         {
+            StatusText = $"❌ Parse error: {ex.Message}";
             _logger.LogError($"[ImageGen] Failed to parse response: {ex.Message}", LogSource.Chat);
-            Messages.Add(new ChatMessage { Role = "System", Content = $"Error parsing response: {ex.Message}", IsError = true });
         }
         catch (Exception ex)
         {
+            StatusText = $"❌ Error: {ex.Message}";
             _logger.LogError($"[ImageGen] Unexpected error: {ex.Message}", LogSource.Chat, ex.StackTrace);
-            Messages.Add(new ChatMessage { Role = "System", Content = $"Unexpected error: {ex.Message}", IsError = true });
         }
         finally
         {
             IsGenerating = false;
+            OnPropertyChanged(nameof(TokenDisplay));
         }
     }
 }
