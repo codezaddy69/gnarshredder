@@ -18,7 +18,11 @@ namespace GnarShredder.Views.Options;
         {
             InitializeComponent();
             Loaded += OptionsView_Loaded;
-            Unloaded += (s, e) => _debounceTimer.Stop();
+            Unloaded += (s, e) =>
+            {
+                _debounceTimer.Stop();
+                _debounceTimer.IsEnabled = false;
+            };
             DataContextChanged += OptionsView_DataContextChanged;
             _debounceTimer.Tick += (s, e) =>
             {
@@ -149,18 +153,6 @@ private void OnBrowseClick(object sender, System.Windows.RoutedEventArgs e)
                 // Debounce: restart timer on every keystroke — writes to config only after 300ms of no typing
                 _debounceTimer.Stop();
                 _debounceTimer.Start();
-        }
-
-    // Test method to verify bindings work
-    private void OnTestButtonClick(object sender, System.Windows.RoutedEventArgs e)
-    {
-        System.Console.WriteLine("[DEBUG] Test button clicked");
-        var viewModel = DataContext as ViewModels.OptionsViewModel;
-        if (viewModel != null)
-        {
-            System.Console.WriteLine($"[DEBUG] Current ProjectDirectory: '{viewModel.Config.ProjectDirectory}'");
-            viewModel.Config.ProjectDirectory = @"C:\Test\Path";
-            System.Console.WriteLine($"[DEBUG] Set ProjectDirectory to test value");
-        }
     }
+
 }

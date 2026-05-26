@@ -1,10 +1,7 @@
 using System.Windows;
-using GnarShredder.Startup;
-using GnarShredder.Views.Dialogs;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Options;
 using GnarShredder.Services.CLI;
 using GnarShredder.Models.Console;
 using GnarShredder.Services.Logging;
@@ -40,10 +37,7 @@ protected override async void OnStartup(StartupEventArgs e)
                 ev.SetObserved();
             };
 
-            // Show progress window while the host starts up
-            var progressWindow = new StartupProgressWindow();
-            progressWindow.Show();
-
+            // No progress window — startup is fast enough
             try
             {
                 System.Console.WriteLine("[STARTUP] Loading AppConfig...");
@@ -69,9 +63,6 @@ protected override async void OnStartup(StartupEventArgs e)
 
                         // HttpClientFactory
                         services.AddHttpClient();
-
-                        // Bind strongly‑typed Nvidia settings
-                        services.Configure<NvidiaSettings>(ctx.Configuration.GetSection("Nvidia"));
 
                         // Register the provider and the generic ICliProvider service
                         services.AddSingleton<NvidiaProvider>();
@@ -101,7 +92,6 @@ protected override async void OnStartup(StartupEventArgs e)
                 var main = host.Services.GetRequiredService<MainWindow>();
                 System.Console.WriteLine("[STARTUP] MainWindow resolved");
 
-                progressWindow.Close();
                 main.Show();
                 System.Console.WriteLine("[STARTUP] Main window shown");
 
@@ -123,7 +113,6 @@ protected override async void OnStartup(StartupEventArgs e)
             }
             catch (Exception ex)
             {
-                progressWindow.Close();
                 // Log startup failure to console rather than a blocking dialog
                 System.Console.WriteLine($"[ERROR] Startup failed: {ex.Message}");
                 System.Console.WriteLine(ex.StackTrace);

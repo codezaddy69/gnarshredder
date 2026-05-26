@@ -10,7 +10,6 @@ using System.Threading.Tasks;
 using GnarShredder.Models.Console;
 using GnarShredder.Models.Core;
 using GnarShredder.Services.Logging;
-using Microsoft.Extensions.Options;
 using System.ComponentModel;
 
 using OpenAI;
@@ -20,14 +19,14 @@ using CoreChatMessage = GnarShredder.Models.Core.ChatMessage;
 
 namespace GnarShredder.Services.CLI;
 
-public class NvidiaProvider : ICliProvider
+public class NvidiaProvider : ICliProvider, IDisposable
 {
     private OpenAIClient? _client;
     private OpenAI.Chat.ChatClient? _chatClient;
     private readonly ConsoleLogger _logger;
     private readonly AppConfig _config;
 
-    public NvidiaProvider(IOptions<NvidiaSettings> settings, ConsoleLogger logger, AppConfig config)
+    public NvidiaProvider(ConsoleLogger logger, AppConfig config)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _config = config ?? throw new ArgumentNullException(nameof(config));
@@ -193,7 +192,7 @@ public class NvidiaProvider : ICliProvider
     {
         var options = new ChatCompletionOptions
         {
-            Temperature = (float)_config.Temperature
+            Temperature = (float)Math.Clamp(_config.Temperature, 0.0, 2.0)
         };
 
         if (_config.ToolsEnabled)
@@ -247,7 +246,13 @@ public class NvidiaProvider : ICliProvider
     {
         var pendingToolCalls = new Dictionary<int, PendingToolCall>();
 
-        await foreach (var update in _chatClient!.CompleteChatStreamingAsync(messages, options, ct))
+        if (_chatClient == null)
+        {
+            _logger?.LogError("[API] ChatClient not initialized", LogSource.AI);
+            return pendingToolCalls;
+        }
+
+        await foreach (var update in _chatClient.CompleteChatStreamingAsync(messages, options, ct))
         {
             if (update.ContentUpdate != null)
             {
@@ -341,7 +346,13 @@ public class NvidiaProvider : ICliProvider
         sb.Clear();
         _logger?.LogInfo($"[API] Sending follow-up request with tool results", LogSource.AI);
 
-        await foreach (var update in _chatClient!.CompleteChatStreamingAsync(messages, options, ct))
+        if (_chatClient == null)
+        {
+            _logger?.LogError("[API] ChatClient not initialized", LogSource.AI);
+            return;
+        }
+
+        await foreach (var update in _chatClient.CompleteChatStreamingAsync(messages, options, ct))
         {
             if (update.ContentUpdate != null)
             {
@@ -539,7 +550,7 @@ public class NvidiaProvider : ICliProvider
     {
         try
         {
-            var process = new Process
+            using var process = new Process
             {
                 StartInfo = new ProcessStartInfo
                 {
@@ -566,6 +577,11 @@ public class NvidiaProvider : ICliProvider
         {
             return $"Error executing external script '{scriptPath}': {ex.Message}";
         }
+    }
+
+    public void Dispose()
+    {
+        _config.PropertyChanged -= Config_PropertyChanged;
     }
 
     private class PendingToolCall

@@ -1,0 +1,48 @@
+{
+  "Id": "9329649e-b329-4ca9-8c88-99bef707a8de",
+  "Timestamp": "2026-05-25T03:34:25.0879276Z",
+  "Title": "Session 838b7d96",
+  "Messages": [
+    {
+      "Id": "1a6865b2-afab-4343-b9ff-84f08606128a",
+      "Role": "User",
+      "Content": "hello",
+      "Timestamp": "2026-05-25T03:34:11.0154487Z",
+      "IsStreaming": false,
+      "IsError": false,
+      "IsThinking": false,
+      "IsToolCall": false,
+      "ToolName": null,
+      "ToolArguments": null,
+      "ToolCallId": null,
+      "ToolResult": null,
+      "ToolCompletedAt": null,
+      "SessionId": null,
+      "MessageId": null,
+      "TokenCount": null,
+      "Cost": null
+    },
+    {
+      "Id": "c1981f56-d137-4d3e-92b7-301014eea7e7",
+      "Role": "assistant",
+      "Content": "Hello! \uD83D\uDC4B Welcome! How can I help you today? Feel free to ask me anything, whether it\u0027s a question, a topic you\u0027d like to discuss, help with writing, coding, analysis, or just a chat. I\u0027m here to assist!",
+      "Timestamp": "2026-05-25T03:34:25.0773685Z",
+      "IsStreaming": false,
+      "IsError": false,
+      "IsThinking": false,
+      "IsToolCall": false,
+      "ToolName": null,
+      "ToolArguments": null,
+      "ToolCallId": null,
+      "ToolResult": null,
+      "ToolCompletedAt": null,
+      "SessionId": null,
+      "MessageId": null,
+      "TokenCount": null,
+      "Cost": null
+    }
+  ],
+  "MessageCount": 2,
+  "TokenCount": 0,
+  "Cost": 0
+}

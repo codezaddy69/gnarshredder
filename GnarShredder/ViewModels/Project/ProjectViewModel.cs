@@ -64,7 +64,7 @@ public class ProjectViewModel : ViewModelBase
 
     public ProjectViewModel(AppConfig config)
     {
-        _config = config;
+        _config = config ?? throw new ArgumentNullException(nameof(config));
         _currentPath = config.ProjectDirectory;
 
         RefreshCommand = new RelayCommand(LoadProjectFiles);

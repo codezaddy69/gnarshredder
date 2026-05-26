@@ -6,6 +6,7 @@ namespace GnarShredder.Services
 {
     public class BackgroundTaskService
     {
+        private const int MaxQueueSize = 100;
         private readonly ConcurrentQueue<Task> _taskQueue = new();
         private readonly CancellationTokenSource _cts = new();
         private bool _isRunning;
@@ -25,11 +26,13 @@ namespace GnarShredder.Services
 
         public void EnqueueTask(Func<Task> taskFactory)
         {
+            if (_taskQueue.Count >= MaxQueueSize) return;
             _taskQueue.Enqueue(Task.Run(taskFactory));
         }
 
         public void EnqueueTask(Action action)
         {
+            if (_taskQueue.Count >= MaxQueueSize) return;
             _taskQueue.Enqueue(Task.Run(action));
         }
 
@@ -51,7 +54,14 @@ namespace GnarShredder.Services
                 }
                 else
                 {
-                    await Task.Delay(100, token);
+                    try
+                    {
+                        await Task.Delay(100, token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
                 }
             }
         }

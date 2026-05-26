@@ -20,7 +20,8 @@ public enum LogSource
     Project,
     System,
     AI,
-    Other
+    Other,
+    ImageGen
 }
 
 public class ConsoleLogEntry : INotifyPropertyChanged

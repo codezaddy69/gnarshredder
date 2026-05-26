@@ -30,7 +30,7 @@ public class ConsoleLogger
 
     public void SetCollection(ObservableCollection<ConsoleLogEntry> collection)
     {
-        _logEntries = collection;
+        _logEntries = collection ?? throw new ArgumentNullException(nameof(collection));
     }
 
     private void EnsureLogFileExists()
@@ -96,7 +96,8 @@ public class ConsoleLogger
 
     public void LogEntry(ConsoleLogEntry entry)
     {
-        System.Windows.Application.Current.Dispatcher.Invoke(() => _logEntries.Add(entry));
+        if (entry == null) return;
+        (System.Windows.Application.Current?.Dispatcher)?.Invoke(() => _logEntries.Add(entry));
         AppendToLogFile(entry);
     }
 
@@ -108,8 +109,7 @@ public class ConsoleLogger
         }
         catch (Exception ex)
         {
-            // If we can't write to the log file, at least try to show it in the UI
-            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            (System.Windows.Application.Current?.Dispatcher)?.Invoke(() =>
             {
                 _logEntries.Add(new ConsoleLogEntry
                 {
@@ -123,6 +123,7 @@ public class ConsoleLogger
 
     public void SaveToFile(string filePath)
     {
+        if (string.IsNullOrWhiteSpace(filePath)) return;
         var content = string.Join(Environment.NewLine, _logEntries.Select(e => e.FormattedEntry));
         File.WriteAllText(filePath, content);
     }

@@ -2,8 +2,6 @@ using System;
 using System.Windows.Forms;
 using System.Windows.Input;
 using GnarShredder.Models.Core;
-using GnarShredder.Models.Console;
-using GnarShredder.Services.Logging;
 using GnarShredder.ViewModels.Shared;
 
 namespace GnarShredder.ViewModels;
@@ -12,10 +10,9 @@ public class ToolsViewModel : ViewModelBase
 {
     private readonly AppConfig _config;
 
-    public ToolsViewModel(AppConfig config, ConsoleLogger consoleLogger)
+    public ToolsViewModel(AppConfig config)
     {
         _config = config ?? throw new ArgumentNullException(nameof(config));
-        _ = consoleLogger ?? throw new ArgumentNullException(nameof(consoleLogger));
         BrowseScriptPathCommand = new RelayCommand(BrowseScriptPath);
     }
 

@@ -1,0 +1,48 @@
+{
+  "Id": "c7267a5d-74c8-475a-b268-c0a80a158ba1",
+  "Timestamp": "2026-05-25T01:54:12.3628429Z",
+  "Title": "Session 143f6527",
+  "Messages": [
+    {
+      "Id": "8db4f707-e679-4c99-a4d4-15df7f094ef1",
+      "Role": "User",
+      "Content": "hell whats your name model and intel",
+      "Timestamp": "2026-05-25T01:54:00.4516334Z",
+      "IsStreaming": false,
+      "IsError": false,
+      "IsThinking": false,
+      "IsToolCall": false,
+      "ToolName": null,
+      "ToolArguments": null,
+      "ToolCallId": null,
+      "ToolResult": null,
+      "ToolCompletedAt": null,
+      "SessionId": null,
+      "MessageId": null,
+      "TokenCount": null,
+      "Cost": null
+    },
+    {
+      "Id": "8bbc2505-6cae-4ada-9f3e-83189d249660",
+      "Role": "assistant",
+      "Content": "Hello! I\u0027m **Kimi**, an AI assistant created by **Moonshot AI**.\n\nHere\u0027s the quick intel you asked for:\n\n*   **Name:** Kimi\n*   **Developer:** Moonshot AI\n*   **Architecture:** I am a large language model (LLM) built on a Mixture-of-Experts (MoE) architecture. I process text and can reason, write, code, analyze data, and have conversations in many languages.\n*   **Knowledge cutoff:** My training data goes up to January 2025, and I don\u0027t have real-time internet access by default.\n*   **Context window:** I can handle very long documents and conversations (up to 256,000 tokens in standard use, and up to 2,000,000 characters for deep analysis in testing).\n\nIf you meant something else by \u0022intel\u0022 (like my hardware specs or internal reasoning), just let me know what you\u0027re looking for!",
+      "Timestamp": "2026-05-25T01:54:12.3513859Z",
+      "IsStreaming": false,
+      "IsError": false,
+      "IsThinking": false,
+      "IsToolCall": false,
+      "ToolName": null,
+      "ToolArguments": null,
+      "ToolCallId": null,
+      "ToolResult": null,
+      "ToolCompletedAt": null,
+      "SessionId": null,
+      "MessageId": null,
+      "TokenCount": null,
+      "Cost": null
+    }
+  ],
+  "MessageCount": 2,
+  "TokenCount": 0,
+  "Cost": 0
+}

@@ -15,6 +15,7 @@ public partial class MainWindow
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = _viewModel;
+        Closed += (_, _) => _viewModel.Dispose();
     }
 
     private void OnWindowLoaded(object sender, RoutedEventArgs e)

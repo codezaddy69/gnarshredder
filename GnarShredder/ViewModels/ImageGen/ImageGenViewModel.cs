@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -16,11 +17,20 @@ using GnarShredder.ViewModels.Shared;
 
 namespace GnarShredder.ViewModels.ImageGen;
 
-public class ImageGenViewModel : ViewModelBase
+public class ImageGenModelOption
 {
+    public string DisplayName { get; set; } = "";
+    public string ModelId { get; set; } = "";
+}
+
+public class ImageGenViewModel : ViewModelBase, IDisposable
+{
+    private const int MaxImages = 50;
+
     private readonly AppConfig _config;
     private readonly ConsoleLogger _logger;
     private readonly HttpClient _httpClient;
+    private CancellationTokenSource? _generationCts;
 
     private string _inputText = string.Empty;
     private string _negativePrompt = string.Empty;
@@ -28,32 +38,56 @@ public class ImageGenViewModel : ViewModelBase
     private double _zoomLevel = 1.0;
     private GeneratedImage? _selectedImage;
     private string _statusText = string.Empty;
-    private string _aspectRatio = "1:1";
-    private int _imageWidth = 1024;
-    private int _imageHeight = 1024;
-    private int _numImages = 1;
+    private string _aspectRatio;
+    private int _imageWidth;
+    private int _imageHeight;
+    private int _numImages;
     private int _estimatedTokens;
     private double _estimatedCost;
 
     public ObservableCollection<ChatMessage> Messages { get; } = new();
     public ObservableCollection<GeneratedImage> Images { get; } = new();
 
+    public bool HasImages => Images.Count > 0;
+    public bool ShowPlaceholder => !HasImages && !IsGenerating;
+
     public string InputText
     {
         get => _inputText;
-        set => SetProperty(ref _inputText, value);
+        set
+        {
+            if (SetProperty(ref _inputText, value))
+            {
+                CommandManager.InvalidateRequerySuggested();
+                UpdateEstimatedTokens();
+            }
+        }
     }
 
     public string NegativePrompt
     {
         get => _negativePrompt;
-        set => SetProperty(ref _negativePrompt, value);
+        set
+        {
+            if (SetProperty(ref _negativePrompt, value))
+            {
+                _config.ImageGenNegativePrompt = value;
+                UpdateEstimatedTokens();
+            }
+        }
     }
 
     public bool IsGenerating
     {
         get => _isGenerating;
-        set => SetProperty(ref _isGenerating, value);
+        set
+        {
+            if (SetProperty(ref _isGenerating, value))
+            {
+                CommandManager.InvalidateRequerySuggested();
+                OnPropertyChanged(nameof(ShowPlaceholder));
+            }
+        }
     }
 
     public double ZoomLevel
@@ -87,7 +121,10 @@ public class ImageGenViewModel : ViewModelBase
         set
         {
             if (SetProperty(ref _aspectRatio, value))
+            {
+                _config.ImageGenAspectRatio = value;
                 ApplyAspectRatio(value);
+            }
         }
     }
 
@@ -96,8 +133,12 @@ public class ImageGenViewModel : ViewModelBase
         get => _imageWidth;
         set
         {
-            if (SetProperty(ref _imageWidth, Math.Clamp(value, 256, 2048)))
+            var clamped = Math.Clamp(value, 256, 2048);
+            if (SetProperty(ref _imageWidth, clamped))
+            {
+                _config.ImageGenWidth = clamped;
                 UpdateEstimatedTokens();
+            }
         }
     }
 
@@ -106,8 +147,12 @@ public class ImageGenViewModel : ViewModelBase
         get => _imageHeight;
         set
         {
-            if (SetProperty(ref _imageHeight, Math.Clamp(value, 256, 2048)))
+            var clamped = Math.Clamp(value, 256, 2048);
+            if (SetProperty(ref _imageHeight, clamped))
+            {
+                _config.ImageGenHeight = clamped;
                 UpdateEstimatedTokens();
+            }
         }
     }
 
@@ -116,8 +161,12 @@ public class ImageGenViewModel : ViewModelBase
         get => _numImages;
         set
         {
-            if (SetProperty(ref _numImages, Math.Clamp(value, 1, 4)))
+            var clamped = Math.Clamp(value, 1, 4);
+            if (SetProperty(ref _numImages, clamped))
+            {
+                _config.ImageGenNumImages = clamped;
                 UpdateEstimatedTokens();
+            }
         }
     }
 
@@ -151,9 +200,36 @@ public class ImageGenViewModel : ViewModelBase
     public AppConfig Config => _config;
 
     public ICommand GenerateCommand { get; }
+    public ICommand CancelGenerationCommand { get; }
     public ICommand ZoomInCommand { get; }
     public ICommand ZoomOutCommand { get; }
     public ICommand ZoomResetCommand { get; }
+    public ICommand ClearImagesCommand { get; }
+
+    public List<string> AspectRatioOptions { get; } = new() { "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3" };
+
+    public List<ImageGenModelOption> ImageGenModels { get; } = new()
+    {
+        new() { DisplayName = "Qwen Image", ModelId = "qwen-image" },
+        new() { DisplayName = "Qwen Image 2512", ModelId = "qwen-image-2512" },
+        new() { DisplayName = "FLUX.2 Klein 4B", ModelId = "flux.2-klein-4b" },
+        new() { DisplayName = "SD 3.5 Large", ModelId = "stabilityai/stable-diffusion-3.5-large" },
+        new() { DisplayName = "FLUX.1 Schnell", ModelId = "black-forest-labs/flux.1-schnell" },
+        new() { DisplayName = "FLUX.1 Dev", ModelId = "black-forest-labs/flux.1-dev" },
+    };
+
+    public ImageGenModelOption? SelectedModelOption
+    {
+        get => ImageGenModels.FirstOrDefault(m => m.ModelId == _config.NvidiaImageGenModel);
+        set
+        {
+            if (value != null && _config.NvidiaImageGenModel != value.ModelId)
+            {
+                _config.NvidiaImageGenModel = value.ModelId;
+                OnPropertyChanged();
+            }
+        }
+    }
 
     public ImageGenViewModel(AppConfig config, ConsoleLogger logger)
     {
@@ -164,19 +240,61 @@ public class ImageGenViewModel : ViewModelBase
             _httpClient = new HttpClient();
 
             GenerateCommand = new RelayCommand(Generate, () => !string.IsNullOrWhiteSpace(InputText) && !IsGenerating);
+            CancelGenerationCommand = new RelayCommand(CancelGeneration, () => IsGenerating);
             ZoomInCommand = new RelayCommand(() => ZoomLevel += 0.25);
             ZoomOutCommand = new RelayCommand(() => ZoomLevel -= 0.25);
             ZoomResetCommand = new RelayCommand(() => ZoomLevel = 1.0);
+            ClearImagesCommand = new RelayCommand(ClearImages);
 
-            ApplyAspectRatio("1:1");
+            Images.CollectionChanged += (_, _) =>
+            {
+                OnPropertyChanged(nameof(HasImages));
+                OnPropertyChanged(nameof(ShowPlaceholder));
+            };
 
-            _logger.LogInfo("ImageGenViewModel initialized", LogSource.System);
+            // Load persisted defaults from config
+            _numImages = _config.ImageGenNumImages;
+            _negativePrompt = _config.ImageGenNegativePrompt;
+            _aspectRatio = _config.ImageGenAspectRatio ?? "16:9";
+            ApplyAspectRatio(_aspectRatio);
+
+            OnPropertyChanged(nameof(ImageWidth));
+            OnPropertyChanged(nameof(ImageHeight));
+            OnPropertyChanged(nameof(NumImages));
+            OnPropertyChanged(nameof(AspectRatio));
+            OnPropertyChanged(nameof(NegativePrompt));
+            OnPropertyChanged(nameof(SelectedModelOption));
+
+            _logger.LogInfo("ImageGenViewModel initialized (HD default, 16:9)", LogSource.ImageGen);
         }
         catch (Exception ex)
         {
             logger?.LogError($"ImageGenViewModel constructor failed: {ex.Message}", LogSource.System, ex.StackTrace);
             throw;
         }
+    }
+
+    public void EnsureOverlayHidden()
+    {
+        if (!_isGenerating)
+        {
+            OnPropertyChanged(nameof(IsGenerating));
+        }
+    }
+
+    private void ClearImages()
+    {
+        Images.Clear();
+        SelectedImage = null;
+        StatusText = "Images cleared";
+        _logger.LogInfo("[ImageGen] 🗑️ All images cleared", LogSource.ImageGen);
+    }
+
+    private void CancelGeneration()
+    {
+        _generationCts?.Cancel();
+        StatusText = "⏹️ Generation cancelled";
+        _logger.LogInfo("[ImageGen] ⏹️ Generation cancelled by user", LogSource.ImageGen);
     }
 
     private void ApplyAspectRatio(string ratio)
@@ -207,18 +325,41 @@ public class ImageGenViewModel : ViewModelBase
 
     private async void Generate()
     {
-        var prompt = InputText.Trim();
-        if (string.IsNullOrWhiteSpace(prompt)) return;
+        _logger.LogInfo($"[ImageGen] 🚀 Generate button clicked", LogSource.ImageGen);
 
-        StatusText = "";
-        IsGenerating = true;
-        OnPropertyChanged(nameof(TokenDisplay));
+        var prompt = InputText.Trim();
+        if (string.IsNullOrWhiteSpace(prompt))
+        {
+            StatusText = "❌ Enter a prompt first!";
+            _logger.LogError("[ImageGen] Aborting: empty prompt", LogSource.ImageGen);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_config.NvidiaApiKey))
+        {
+            StatusText = "❌ NVIDIA API Key is not set. Go to Options tab to configure.";
+            _logger.LogError("[ImageGen] Aborting: empty API key", LogSource.ImageGen);
+            OnPropertyChanged(nameof(TokenDisplay));
+            return;
+        }
+
+        _generationCts?.Cancel();
+        _generationCts?.Dispose();
+        _generationCts = new CancellationTokenSource();
+        var ct = _generationCts.Token;
 
         try
         {
-            _logger.LogInfo($"[ImageGen] Generating image for: {prompt}", LogSource.Chat);
+            _logger.LogInfo($"[ImageGen] Prompt: \"{prompt}\" | Model: {_config.NvidiaImageGenModel} | Size: {_imageWidth}x{_imageHeight} | Count: {_numImages} | Negative: {(string.IsNullOrWhiteSpace(NegativePrompt) ? "no" : "yes")}", LogSource.ImageGen);
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"{_config.NvidiaImageGenBaseUrl}/images/generations");
+            StatusText = "";
+            IsGenerating = true;
+            OnPropertyChanged(nameof(TokenDisplay));
+
+            var apiUrl = $"{_config.NvidiaImageGenBaseUrl}/images/generations";
+            _logger.LogInfo($"[ImageGen] POST {apiUrl}", LogSource.ImageGen);
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, apiUrl);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _config.NvidiaApiKey);
 
             var body = new
@@ -231,12 +372,21 @@ public class ImageGenViewModel : ViewModelBase
                 width = _imageWidth,
                 height = _imageHeight
             };
-            request.Content = new StringContent(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
+            var bodyJson = JsonSerializer.Serialize(body);
+            request.Content = new StringContent(bodyJson, System.Text.Encoding.UTF8, "application/json");
 
-            using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken.None);
+            _logger.LogInfo($"[ImageGen] Request body: {bodyJson}", LogSource.ImageGen);
+
+            using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct);
+            ct.ThrowIfCancellationRequested();
+            _logger.LogInfo($"[ImageGen] HTTP {(int)response.StatusCode} {response.ReasonPhrase}", LogSource.ImageGen);
+
             response.EnsureSuccessStatusCode();
 
             var json = await response.Content.ReadAsStringAsync();
+            ct.ThrowIfCancellationRequested();
+            _logger.LogInfo($"[ImageGen] Response received ({json.Length} chars)", LogSource.ImageGen);
+
             using var doc = JsonDocument.Parse(json);
             var data = doc.RootElement.GetProperty("data");
 
@@ -250,18 +400,21 @@ public class ImageGenViewModel : ViewModelBase
 
                 if (item.TryGetProperty("b64_json", out var b64))
                 {
-                    var bytes = Convert.FromBase64String(b64.GetString()!);
+                    var b64String = b64.GetString();
+                    if (b64String == null) continue;
+                    var bytes = Convert.FromBase64String(b64String);
                     using var ms = new MemoryStream(bytes);
                     bitmap = BitmapFrame.Create(ms, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
                 }
                 else if (item.TryGetProperty("url", out var url))
                 {
                     imageUrl = url.GetString();
-                    using var imgResponse = await _httpClient.GetAsync(imageUrl);
+                    using var imgResponse = await _httpClient.GetAsync(imageUrl, ct);
+                    ct.ThrowIfCancellationRequested();
                     imgResponse.EnsureSuccessStatusCode();
                     using var imgStream = await imgResponse.Content.ReadAsStreamAsync();
                     using var ms = new MemoryStream();
-                    await imgStream.CopyToAsync(ms);
+                    await imgStream.CopyToAsync(ms, ct);
                     ms.Position = 0;
                     bitmap = BitmapFrame.Create(ms, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
                 }
@@ -280,28 +433,49 @@ public class ImageGenViewModel : ViewModelBase
                 }
             }
 
+                // Cap collection to prevent unbounded memory growth
+                while (Images.Count > MaxImages)
+                {
+                    var oldest = Images[^1];
+                    oldest.ImageSource = null;
+                    Images.RemoveAt(Images.Count - 1);
+                }
+
+            _logger.LogInfo($"[ImageGen] Parsed {generatedCount} image(s) from response", LogSource.ImageGen);
             StatusText = $"Generated {generatedCount} image(s) at {_imageWidth}×{_imageHeight} ✓";
-            _logger.LogInfo($"[ImageGen] {generatedCount} image(s) generated successfully ({_imageWidth}x{_imageHeight})", LogSource.Chat);
+            _logger.LogInfo($"[ImageGen] ✅ {generatedCount} image(s) generated successfully ({_imageWidth}x{_imageHeight})", LogSource.ImageGen);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "⏹️ Generation cancelled";
+            _logger.LogInfo("[ImageGen] ⏹️ Generation cancelled via token", LogSource.ImageGen);
         }
         catch (HttpRequestException ex)
         {
             StatusText = $"❌ API error: {ex.Message}";
-            _logger.LogError($"[ImageGen] API request failed: {ex.Message}", LogSource.Chat);
+            _logger.LogError($"[ImageGen] 💥 API request failed: {ex.Message}", LogSource.ImageGen);
         }
         catch (JsonException ex)
         {
             StatusText = $"❌ Parse error: {ex.Message}";
-            _logger.LogError($"[ImageGen] Failed to parse response: {ex.Message}", LogSource.Chat);
+            _logger.LogError($"[ImageGen] 💥 Failed to parse response: {ex.Message}", LogSource.ImageGen);
         }
         catch (Exception ex)
         {
             StatusText = $"❌ Error: {ex.Message}";
-            _logger.LogError($"[ImageGen] Unexpected error: {ex.Message}", LogSource.Chat, ex.StackTrace);
+            _logger.LogError($"[ImageGen] 💥 Unexpected error: {ex.Message}", LogSource.ImageGen, ex.StackTrace);
         }
         finally
         {
             IsGenerating = false;
             OnPropertyChanged(nameof(TokenDisplay));
         }
+    }
+
+    public void Dispose()
+    {
+        _generationCts?.Cancel();
+        _generationCts?.Dispose();
+        _httpClient?.Dispose();
     }
 }

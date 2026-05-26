@@ -29,6 +29,7 @@ public class CliService
         IReadOnlyList<CoreChatMessage>? history = null,
         string? systemPrompt = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
         return _provider.ExecuteAsync(
             prompt,
             currentDirectory ?? string.Empty,

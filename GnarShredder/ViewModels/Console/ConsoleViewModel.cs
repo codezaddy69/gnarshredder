@@ -14,6 +14,7 @@ namespace GnarShredder.ViewModels.Console;
 
 public class ConsoleViewModel : ViewModelBase
 {
+    private static readonly HttpClient _httpClient = new();
     private readonly BackgroundShellManager _shellManager;
     private readonly ConsoleLogger _consoleLogger;
     private readonly HistoryService _historyService;
@@ -100,11 +101,10 @@ public class ConsoleViewModel : ViewModelBase
 
         try
         {
-            using var httpClient = new HttpClient();
-            httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {_config.NvidiaApiKey}");
-            httpClient.Timeout = TimeSpan.FromSeconds(10);
-
-            var response = await httpClient.GetAsync($"{_config.NvidiaBaseUrl}/models");
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{_config.NvidiaBaseUrl}/models");
+            request.Headers.Add("Authorization", $"Bearer {_config.NvidiaApiKey}");
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var response = await _httpClient.SendAsync(request, cts.Token);
 
             if (response.IsSuccessStatusCode)
             {

@@ -9,7 +9,6 @@ using System.Threading;
 
 using GnarShredder.Models.Core;
 using GnarShredder.ViewModels.Shared;
-using System.Windows.Forms;
 using OpenAI;
 using OpenAI.Models;
 using GnarShredder.Services.Logging;
@@ -49,10 +48,12 @@ public enum ModelSortOption
         private async void Config_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             _consoleLogger?.LogInfo($"Config changed: {e.PropertyName}", LogSource.System);
-            // Refresh models when provider or model sort changes (NOT on API key changes — those are debounced in the view layer)
             if (e.PropertyName == nameof(Config.ProviderName) || e.PropertyName == nameof(Config.NvidiaModelSort))
             {
-                await RefreshModelsAsync();
+                if (!System.Windows.Application.Current.Dispatcher.CheckAccess())
+                    await System.Windows.Application.Current.Dispatcher.InvokeAsync(RefreshModelsAsync);
+                else
+                    await RefreshModelsAsync();
             }
         }
 

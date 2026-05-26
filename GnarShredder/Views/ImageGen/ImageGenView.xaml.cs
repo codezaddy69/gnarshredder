@@ -19,6 +19,15 @@ public partial class ImageGenView : UserControl
     public ImageGenView()
     {
         InitializeComponent();
+        Loaded += OnLoaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ImageGenViewModel vm && !vm.IsGenerating)
+        {
+            vm.EnsureOverlayHidden();
+        }
     }
 
     private void PromptTextBox_KeyDown(object sender, KeyEventArgs e)

@@ -2,7 +2,6 @@ using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,7 +17,7 @@ using GnarShredder.ViewModels.Shared;
 
 namespace GnarShredder.ViewModels.Chat;
 
-public class ChatViewModel : ViewModelBase
+public class ChatViewModel : ViewModelBase, IDisposable
 {
     private readonly CliService _cliService;
     private readonly AppConfig _config;
@@ -137,8 +136,7 @@ public class ChatViewModel : ViewModelBase
 
         ChatMessages.Add(userMessage);
         InputText = string.Empty; // Clear input immediately
-        _consoleLogger.LogInfo($"[SEND] User message: {userMessage.Content}", LogSource.Chat);
-        _consoleLogger.LogInfo($"User message: {userMessage.Content.Substring(0, Math.Min(100, userMessage.Content.Length))}", LogSource.Chat);
+        _consoleLogger.LogInfo($"[SEND] User message: {userMessage.Content.Substring(0, Math.Min(100, userMessage.Content.Length))}", LogSource.Chat);
 
         try
         {
@@ -192,9 +190,7 @@ public class ChatViewModel : ViewModelBase
                 }
                 else
                 {
-                    // Tool calls are handled as separate messages, no need to detect here
                     ChatMessages.Add(response);
-
                 }
 
                 // Update metadata from response
@@ -230,7 +226,7 @@ public class ChatViewModel : ViewModelBase
         catch (OperationCanceledException)
         {
             // User cancelled or timeout - show user-friendly message
-            AppConfig.Log("Operation cancelled");
+            _consoleLogger.LogInfo("Operation cancelled", LogSource.Chat);
             var timeoutMessage = new ChatMessage
             {
                 Role = "System",
@@ -406,7 +402,7 @@ public class ChatViewModel : ViewModelBase
             return;
         }
 
-        var eventType = parts[0].Substring(6); // Remove "EVENT:"
+        var eventType = parts[0].Length >= 6 ? parts[0].Substring(6) : parts[0];
         var eventData = parts[1];
 
         switch (eventType)
@@ -548,23 +544,18 @@ public class ChatViewModel : ViewModelBase
 
     private void ClearChat()
     {
-            _consoleLogger.LogInfo("Clearing entire chat history", LogSource.Chat);
-            // Auto‑proceed without a dialog
-            if (true)
-        {
-            // Save to history
-            SaveCurrentSession();
+        _consoleLogger.LogInfo("Clearing entire chat history", LogSource.Chat);
+        SaveCurrentSession();
 
-            DumpChatToFile();
-            ChatMessages.Clear();
-            _totalTokens = 0;
-            _totalCost = 0.0;
-            _currentSessionId = string.Empty;
-            _currentSessionFileGuid = Guid.NewGuid();
-            _config.SessionId = string.Empty; // End session on clear
-            OnPropertyChanged(nameof(TokenDisplay));
-            OnPropertyChanged(nameof(CurrentSessionId));
-        }
+        DumpChatToFile();
+        ChatMessages.Clear();
+        _totalTokens = 0;
+        _totalCost = 0.0;
+        _currentSessionId = string.Empty;
+        _currentSessionFileGuid = Guid.NewGuid();
+        _config.SessionId = string.Empty;
+        OnPropertyChanged(nameof(TokenDisplay));
+        OnPropertyChanged(nameof(CurrentSessionId));
     }
 
     private async void CompactChat()
@@ -575,9 +566,7 @@ public class ChatViewModel : ViewModelBase
             return;
         }
 
-            _consoleLogger.LogInfo("Compacting chat history using AI summarization", LogSource.Chat);
-            // Auto‑proceed without confirmation
-            if (true) { }
+        _consoleLogger.LogInfo("Compacting chat history using AI summarization", LogSource.Chat);
 
         IsProcessing = true;
 
@@ -647,5 +636,9 @@ RECENT: [last 2-3 exchanges]";
         }
     }
 
-
+    public void Dispose()
+    {
+        _currentOperationCts?.Cancel();
+        _currentOperationCts?.Dispose();
+    }
 }

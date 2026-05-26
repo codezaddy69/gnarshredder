@@ -35,6 +35,11 @@
                         Style="{StaticResource GlassButtonStyle}"
                         Margin="0,0,10,0"
                         ToolTip="Reset Zoom to 100%" />
+                <Button Content="🗑️ Clear"
+                        Command="{Binding ClearImagesCommand}"
+                        Style="{StaticResource GlassButtonStyle}"
+                        Margin="0,0,10,0"
+                        ToolTip="Clear all generated images" />
                 <TextBlock Text="{Binding ZoomPercent, StringFormat='Zoom: {0}%'}"
                            Foreground="{StaticResource TextBrush}"
                            FontSize="12"
@@ -48,7 +53,7 @@
             </StackPanel>
         </Border>
 
-        <!-- Main content: image viewer (top) and options panel (bottom) -->
+        <!-- Main content: image viewer (top), thumbnail strip (middle), options panel (bottom) -->
         <Grid Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="3*" />
@@ -73,21 +78,54 @@
                               Cursor="Hand">
                     <Image x:Name="ImageViewer"
                            Source="{Binding SelectedImage.ImageSource}"
-                           Stretch="None"
+                           Stretch="Uniform"
                            HorizontalAlignment="Center"
-                           VerticalAlignment="Center">
-                        <Image.LayoutTransform>
+                           VerticalAlignment="Center"
+                           RenderTransformOrigin="0.5,0.5">
+                        <Image.RenderTransform>
                             <ScaleTransform ScaleX="{Binding ZoomLevel}"
                                             ScaleY="{Binding ZoomLevel}" />
-                        </Image.LayoutTransform>
+                        </Image.RenderTransform>
                     </Image>
                 </ScrollViewer>
+            </Border>
+
+            <!-- Placeholder (visible when idle + no images) -->
+            <Border Grid.Row="0"
+                    Background="{StaticResource PrimaryBrush}"
+                    Visibility="{Binding ShowPlaceholder, Converter={StaticResource BoolToVisibilityConverter}}"
+                    Margin="10,10,10,5"
+                    CornerRadius="4">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Text="🖼️"
+                               FontSize="48"
+                               HorizontalAlignment="Center"
+                               Foreground="{StaticResource TextDimBrush}" />
+                    <TextBlock Text="Shred the gnar 🏄🤙"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Foreground="{StaticResource TextBrush}"
+                               Margin="0,12,0,0" />
+                    <TextBlock Text="Enter a sick prompt, pick your model, and generate something epic."
+                               FontSize="13"
+                               HorizontalAlignment="Center"
+                               Foreground="{StaticResource TextDimBrush}"
+                               Margin="0,8,0,0"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="HD default: 16:9 (1344×756) | Tip: negative prompts = cleaner results"
+                               FontSize="11"
+                               HorizontalAlignment="Center"
+                               Foreground="{StaticResource TextDimBrush}"
+                               Margin="0,4,0,0"
+                               TextWrapping="Wrap" />
+                </StackPanel>
             </Border>
 
             <!-- Loading overlay -->
             <Border Grid.Row="0"
                     Background="#88000000"
-                    Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVisibilityConverter}}"
+                    Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}"
                     Margin="10,10,10,5"
                     CornerRadius="4">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -105,15 +143,44 @@
                 </StackPanel>
             </Border>
 
-            <!-- GridSplitter -->
-            <GridSplitter Grid.Row="1"
-                          Height="4"
-                          HorizontalAlignment="Stretch"
-                          Background="{StaticResource AccentBrush}"
-                          Opacity="0.5"
-                          Margin="10,0" />
+            <!-- Thumbnail strip -->
+            <Border Grid.Row="1"
+                    Background="{StaticResource SecondaryBrush}"
+                    Margin="10,0,10,5"
+                    Padding="6"
+                    CornerRadius="4"
+                    Visibility="{Binding HasImages, Converter={StaticResource BoolToVisibilityConverter}}">
+                <ListBox ItemsSource="{Binding Images}"
+                         SelectedItem="{Binding SelectedImage}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         BorderThickness="0"
+                         Background="Transparent">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{StaticResource AccentBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="3"
+                                    Margin="3,0"
+                                    Padding="2"
+                                    Background="{StaticResource PrimaryBrush}">
+                                <Image Source="{Binding ImageSource}"
+                                       Width="80"
+                                       Height="60"
+                                       Stretch="Uniform"
+                                       ToolTip="{Binding Prompt}" />
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
 
-            <!-- Options Panel (replaces old chatlog) -->
+            <!-- Options Panel -->
             <Border Grid.Row="2"
                     Background="{StaticResource SecondaryBrush}"
                     Margin="10,5,10,10"
@@ -170,17 +237,10 @@
                                        Margin="5,0,5,2" />
                             <ComboBox Grid.Row="1" Grid.Column="2"
                                       Style="{StaticResource DarkComboBoxStyle}"
-                                      SelectedValue="{Binding AspectRatio}"
+                                      ItemsSource="{Binding AspectRatioOptions}"
+                                      SelectedItem="{Binding AspectRatio}"
                                       Width="80"
-                                      Margin="5,0,5,0">
-                                <ComboBoxItem Content="1:1" />
-                                <ComboBoxItem Content="16:9" />
-                                <ComboBoxItem Content="9:16" />
-                                <ComboBoxItem Content="4:3" />
-                                <ComboBoxItem Content="3:4" />
-                                <ComboBoxItem Content="3:2" />
-                                <ComboBoxItem Content="2:3" />
-                            </ComboBox>
+                                      Margin="5,0,5,0" />
 
                             <!-- Width / Height -->
                             <TextBlock Grid.Row="0" Grid.Column="3"
@@ -189,7 +249,7 @@
                                        FontSize="11"
                                        Margin="5,0,0,2" />
                             <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal" Margin="5,0,0,0">
-                                <TextBox Text="{Binding ImageWidth, UpdateSourceTrigger=PropertyChanged, Delay=200}"
+                                <TextBox Text="{Binding ImageWidth, UpdateSourceTrigger=PropertyChanged}"
                                          Width="50" Padding="6,6"
                                          Background="{StaticResource PrimaryBrush}"
                                          Foreground="{StaticResource TextBrush}"
@@ -200,7 +260,7 @@
                                            Foreground="{StaticResource TextDimBrush}"
                                            VerticalAlignment="Center"
                                            Margin="4,0" />
-                                <TextBox Text="{Binding ImageHeight, UpdateSourceTrigger=PropertyChanged, Delay=200}"
+                                <TextBox Text="{Binding ImageHeight, UpdateSourceTrigger=PropertyChanged}"
                                          Width="50" Padding="6,6"
                                          Background="{StaticResource PrimaryBrush}"
                                          Foreground="{StaticResource TextBrush}"
@@ -237,16 +297,10 @@
                                        Margin="0,8,5,2" />
                             <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3"
                                       Style="{StaticResource DarkComboBoxStyle}"
-                                      SelectedValue="{Binding SelectedImageGenModel}"
-                                      SelectedValuePath="Tag"
-                                      Margin="5,0,0,0">
-                                <ComboBoxItem Content="Qwen Image" Tag="qwen-image" />
-                                <ComboBoxItem Content="Qwen Image 2512" Tag="qwen-image-2512" />
-                                <ComboBoxItem Content="FLUX.2 Klein 4B" Tag="flux.2-klein-4b" />
-                                <ComboBoxItem Content="SD 3.5 Large" Tag="stabilityai/stable-diffusion-3.5-large" />
-                                <ComboBoxItem Content="FLUX.1 Schnell" Tag="black-forest-labs/flux.1-schnell" />
-                                <ComboBoxItem Content="FLUX.1 Dev" Tag="black-forest-labs/flux.1-dev" />
-                            </ComboBox>
+                                      ItemsSource="{Binding ImageGenModels}"
+                                      DisplayMemberPath="DisplayName"
+                                      SelectedItem="{Binding SelectedModelOption}"
+                                      Margin="5,0,0,0" />
                         </Grid>
 
                         <!-- Row 1: Status line -->
@@ -299,17 +353,32 @@
                 </TextBox.Resources>
             </TextBox>
 
-            <Button Grid.Column="1"
-                    Content="Generate"
-                    Command="{Binding GenerateCommand}"
-                    Style="{StaticResource GlassButtonStyle}"
-                    IsEnabled="{Binding IsGenerating, Converter={StaticResource InverseBoolConverter}}">
-                <Button.Resources>
-                    <Style TargetType="Border">
-                        <Setter Property="CornerRadius" Value="0,4,4,0" />
-                    </Style>
-                </Button.Resources>
-            </Button>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Content="Generate"
+                        Command="{Binding GenerateCommand}"
+                        Style="{StaticResource GlassButtonStyle}"
+                        MinWidth="90"
+                        Visibility="{Binding IsGenerating, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="0,4,4,0" />
+                        </Style>
+                    </Button.Resources>
+                </Button>
+                <Button Content="⏹ Cancel"
+                        Command="{Binding CancelGenerationCommand}"
+                        Style="{StaticResource GlassButtonStyle}"
+                        Background="#C0392B"
+                        Foreground="White"
+                        MinWidth="90"
+                        Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="0,4,4,0" />
+                        </Style>
+                    </Button.Resources>
+                </Button>
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>

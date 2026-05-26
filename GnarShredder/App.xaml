@@ -55,10 +55,7 @@
                 </Style.Triggers>
             </Style>
 
-            <converters:BoolToBrushConverter x:Key="BoolToBrushConverter" />
             <converters:InverseBoolConverter x:Key="InverseBoolConverter" />
-            <converters:TabTitleConverter x:Key="TabTitleConverter" />
-            <converters:RoleToBrushConverter x:Key="RoleToBrushConverter" />
             <converters:RoleToTextBrushConverter x:Key="RoleToTextBrushConverter" />
             <converters:RoleDisplayConverter x:Key="RoleDisplayConverter" />
             <converters:SystemMessageSummaryConverter x:Key="SystemMessageSummaryConverter" />

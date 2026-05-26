@@ -18,7 +18,7 @@ using GnarShredder.ViewModels.Shared;
 
 namespace GnarShredder.ViewModels;
 
-public class MainViewModel : INotifyPropertyChanged
+public class MainViewModel : INotifyPropertyChanged, IDisposable
 {
     private string _selectedTab = "Chat";
     private readonly AppConfig _config;
@@ -39,7 +39,6 @@ public class MainViewModel : INotifyPropertyChanged
     public ConsoleViewModel? ConsoleViewModel { get; }
     public ImageGenViewModel? ImageGenViewModel { get; }
     public ToolsViewModel? ToolsViewModel { get; }
-    public StatusBarViewModel? StatusBarViewModel { get; }
 
     public AppConfig Config => _config;
 
@@ -137,7 +136,6 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     public ICommand SelectTabCommand { get; }
-    public ICommand SaveConfigCommand { get; }
     public ICommand CopyAllChatCommand { get; }
     public ICommand ClearChatCommand { get; }
     public ICommand CompactChatCommand { get; }
@@ -182,13 +180,10 @@ public class MainViewModel : INotifyPropertyChanged
                 ConsoleViewModel = new ConsoleViewModel(_shellManager, _logger, ConsoleLog, _historyService, _config);
                 _logger.LogInfo("MainViewModel: ConsoleViewModel created", LogSource.System);
 
-                StatusBarViewModel = new StatusBarViewModel(_config);
-                _logger.LogInfo("MainViewModel: StatusBarViewModel created", LogSource.System);
-
                 ImageGenViewModel = new ImageGenViewModel(_config, _logger);
                 _logger.LogInfo("MainViewModel: ImageGenViewModel created", LogSource.System);
 
-                ToolsViewModel = new ToolsViewModel(_config, _logger);
+                ToolsViewModel = new ToolsViewModel(_config);
                 _logger.LogInfo("MainViewModel: ToolsViewModel created", LogSource.System);
 
                 ChatViewModel = new ChatViewModel(_cliService, _config, _backgroundTaskService, _historyService, _logger);
@@ -196,7 +191,6 @@ public class MainViewModel : INotifyPropertyChanged
 
                 // Commands
                 SelectTabCommand = new RelayCommand<string>(SelectTab);
-                SaveConfigCommand = new RelayCommand(SaveConfig);
                 CopyAllChatCommand = new RelayCommand(CopyAllChat);
                 ClearChatCommand = new RelayCommand(() => ChatViewModel?.ClearChatCommand.Execute(null));
                 CompactChatCommand = new RelayCommand(() => ChatViewModel?.CompactChatCommand.Execute(null));
@@ -276,11 +270,6 @@ public class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private void SaveConfig()
-    {
-        _config.Save();
-    }
-
     private void CopyAllChat()
     {
         if (ChatViewModel?.ChatMessages == null || ChatViewModel.ChatMessages.Count == 0)
@@ -352,6 +341,12 @@ public class MainViewModel : INotifyPropertyChanged
             ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" => FileType.Image,
             _ => FileType.Other
         };
+    }
+
+    public void Dispose()
+    {
+        ImageGenViewModel?.Dispose();
+        ChatViewModel?.Dispose();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

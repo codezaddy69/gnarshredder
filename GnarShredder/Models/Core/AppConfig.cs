@@ -7,19 +7,11 @@ using System.Threading.Tasks;
 
 namespace GnarShredder.Models.Core;
 
-// AppConfig: portable, per-installation config with dual-CLI support and async I/O
+// AppConfig: portable, per-installation config persisted as JSON to %APPDATA%\GnarShredder
 public class AppConfig : INotifyPropertyChanged
 {
-    private string _geminiCliPath = "gemini";
-    private string _opencodeCliPath = string.Empty;
     private string _projectDirectory = string.Empty;
-    private string _selectedEngine = "Gemini";
-    private string _selectedModelGemini = "gemini-2.5-flash";
-    private string _selectedModelOpencode = "opencode/big-pickle";
     private string _sessionId = string.Empty;
-    private string _currentGeminiSessionId = string.Empty;
-    private string _outputFormat = "stream-json";
-    private bool _autoApproveTools = false;
     private double _temperature = 0.7;
     private double _cliTimeoutSeconds = 300.0;
     private int _modelListCount = 30;
@@ -45,62 +37,18 @@ public class AppConfig : INotifyPropertyChanged
     private string _chatBackgroundColor = "#1E1E1E";
     private bool _showTimestamps = true;
 
-    // Per-tool paths
-    public string GeminiCliPath
-    {
-        get => _geminiCliPath;
-        set { _geminiCliPath = value; OnPropertyChanged(); }
-    }
-    public string OpencodeCliPath
-    {
-        get => _opencodeCliPath;
-        set { _opencodeCliPath = value; OnPropertyChanged(); }
-    }
     public string ProjectDirectory
     {
         get => _projectDirectory;
         set { _projectDirectory = value; OnPropertyChanged(); }
     }
 
-    // Active engine
-    public string SelectedEngine
-    {
-        get => _selectedEngine;
-        set { _selectedEngine = value; OnPropertyChanged(); }
-    }
-
-    // Per-tool settings
-    public string SelectedModelGemini
-    {
-        get => _selectedModelGemini;
-        set { _selectedModelGemini = value; OnPropertyChanged(); }
-    }
-    public string SelectedModelOpencode
-    {
-        get => _selectedModelOpencode;
-        set { _selectedModelOpencode = value; OnPropertyChanged(); }
-    }
     public string SessionId
     {
         get => _sessionId;
         set { _sessionId = value; OnPropertyChanged(); }
     }
 
-    public string CurrentGeminiSessionId
-    {
-        get => _currentGeminiSessionId;
-        set { _currentGeminiSessionId = value; OnPropertyChanged(); }
-    }
-    public string OutputFormat
-    {
-        get => _outputFormat;
-        set { _outputFormat = value; OnPropertyChanged(); }
-    }
-    public bool AutoApproveTools
-    {
-        get => _autoApproveTools;
-        set { _autoApproveTools = value; OnPropertyChanged(); }
-    }
 public double Temperature
         {
             get => _temperature;
@@ -189,6 +137,41 @@ public string NvidiaModel
             set { if (_nvidiaImageGenBaseUrl != value) { _nvidiaImageGenBaseUrl = value; OnPropertyChanged(); } }
         }
 
+        private int _imageGenWidth = 1344;
+        public int ImageGenWidth
+        {
+            get => _imageGenWidth;
+            set { if (_imageGenWidth != value) { _imageGenWidth = value; OnPropertyChanged(); } }
+        }
+
+        private int _imageGenHeight = 756;
+        public int ImageGenHeight
+        {
+            get => _imageGenHeight;
+            set { if (_imageGenHeight != value) { _imageGenHeight = value; OnPropertyChanged(); } }
+        }
+
+        private int _imageGenNumImages = 1;
+        public int ImageGenNumImages
+        {
+            get => _imageGenNumImages;
+            set { if (_imageGenNumImages != value) { _imageGenNumImages = value; OnPropertyChanged(); } }
+        }
+
+        private string _imageGenAspectRatio = "16:9";
+        public string ImageGenAspectRatio
+        {
+            get => _imageGenAspectRatio;
+            set { if (_imageGenAspectRatio != value) { _imageGenAspectRatio = value; OnPropertyChanged(); } }
+        }
+
+        private string _imageGenNegativePrompt = "";
+        public string ImageGenNegativePrompt
+        {
+            get => _imageGenNegativePrompt;
+            set { if (_imageGenNegativePrompt != value) { _imageGenNegativePrompt = value; OnPropertyChanged(); } }
+        }
+
     // Chat customization properties
     public string ChatFontFamily
     {
@@ -238,23 +221,6 @@ public string NvidiaModel
     }
 
     private const string ConfigFileName = "gnarshredder-config.json";
-    private static readonly string LogPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "GnarShredder", "gnarshredder.log");
-
-    // Simple logger
-    public static void Log(string message)
-    {
-        try
-        {
-            var line = $"[{DateTime.UtcNow:O}] {message}{Environment.NewLine}";
-            File.AppendAllText(LogPath, line);
-        }
-        catch
-        {
-            // Swallow logging errors to avoid impacting app startup
-        }
-    }
 
     // Store config in user-writable location
     public static string GetConfigPath()
@@ -271,7 +237,6 @@ public string NvidiaModel
         try
         {
             var configPath = GetConfigPath();
-            Log($"Saving config to {configPath}");
             var directory = Path.GetDirectoryName(configPath);
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
             {
@@ -280,11 +245,9 @@ public string NvidiaModel
 
             var json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(configPath, json);
-            Log($"Config saved successfully");
         }
-        catch (Exception ex)
+        catch
         {
-            Log($"Error saving config: {ex.GetType().Name}: {ex.Message}");
             // Don't throw — auto-save should never crash the app
         }
     }
@@ -295,107 +258,18 @@ public string NvidiaModel
         try
         {
             var configPath = GetConfigPath();
-            Log($"Config path: {configPath}");
             if (!File.Exists(configPath))
             {
-                Log("No config found; using defaults.");
                 return new AppConfig();
             }
 
             var json = File.ReadAllText(configPath);
-            Log($"Read {json.Length} bytes from config file");
             var cfg = JsonSerializer.Deserialize<AppConfig>(json);
-            Log($"Config loaded successfully");
             return cfg ?? new AppConfig();
         }
-        catch (Exception ex)
+        catch
         {
-            Log($"Error loading config: {ex.GetType().Name}: {ex.Message} — using defaults");
             return new AppConfig();
         }
-    }
-
-
-
-    // Gemini CLI detection: check known paths, then PATH
-    public static string FindGeminiExecutable()
-    {
-        // Explicit user/system locations (portable / user-specific)
-        var explicitPaths = new[] {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm", "gemini.cmd"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm", "gemini.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "npm", "gemini.cmd"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "npm", "gemini.exe")
-        };
-        foreach (var p in explicitPaths)
-        {
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(p) && File.Exists(p))
-                {
-                    Log("Gemini found explicit path: " + p);
-                    return p;
-                }
-            }
-            catch { }
-        }
-
-        // PATH search
-        var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-        foreach (var dir in pathEnv.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
-        {
-            try
-            {
-                var f1 = Path.Combine(dir, "gemini.cmd"); if (File.Exists(f1)) { Log("Gemini found in PATH: "+f1); return f1; }
-                var f2 = Path.Combine(dir, "gemini.exe"); if (File.Exists(f2)) { Log("Gemini found in PATH: "+f2); return f2; }
-                var f3 = Path.Combine(dir, "gemini"); if (File.Exists(f3)) { Log("Gemini found in PATH: "+f3); return f3; }
-            }
-            catch { }
-        }
-
-        Log("Gemini not found on disk; fallback to npx");
-        return "npx @google/gemini-cli";
-    }
-
-    // OpenCode detection
-    public static string FindOpencodeExecutable()
-    {
-        var explicitDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "OpencodeUI", "OpenCode");
-        foreach (var exe in new[] { "opencode.exe", "OpenCode.exe", "opencode.cmd" })
-        {
-            var p = Path.Combine(explicitDir, exe);
-            if (File.Exists(p)) { Log("OpenCode detected at: " + p); return p; }
-        }
-        var explicitDir86 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "OpencodeUI", "OpenCode");
-        foreach (var exe in new[] { "opencode.exe", "OpenCode.exe", "opencode.cmd" })
-        {
-            var p = Path.Combine(explicitDir86, exe);
-            if (File.Exists(p)) { Log("OpenCode detected at: " + p); return p; }
-        }
-        var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-        foreach (var dir in pathEnv.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
-        {
-            foreach (var exe in new[] { "opencode.exe","OpenCode.exe","opencode.cmd" })
-            {
-                var p = Path.Combine(dir, exe);
-                if (File.Exists(p)) { Log("OpenCode found in PATH: "+p); return p; }
-            }
-        }
-        Log("OpenCode not found on disk; fallback to npx");
-        return "npx @opencode/cli";
-    }
-
-    /// <summary>
-    /// Helper that maps the current AppConfig into a strongly‑typed NvidiaSettings instance.
-    /// Used by the Generic Host to configure the OpenAI client.
-    /// </summary>
-    public NvidiaSettings GetNvidiaSettings()
-    {
-        return new NvidiaSettings
-        {
-            ApiKey = this.NvidiaApiKey,
-            BaseUrl = this.NvidiaBaseUrl,
-            Model = this.NvidiaModel
-        };
     }
 }

@@ -78,7 +78,7 @@
                                              <MultiBinding Converter="{StaticResource RoleDisplayConverter}">
                                                  <Binding Path="Role" />
                                                  <Binding Path="DataContext.Config.SelectedEngine" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                                 <Binding Path="DataContext.DualCliManager.ActiveModel" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                                  <Binding Path="DataContext.Config.NvidiaModel" RelativeSource="{RelativeSource AncestorType=UserControl}" />
                                              </MultiBinding>
                                          </TextBlock.Text>
                                      </TextBlock>

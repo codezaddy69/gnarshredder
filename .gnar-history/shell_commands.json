@@ -1,0 +1,11 @@
+[
+  {
+    "Id": "94a8a472-bfad-4c50-b9b9-d7fe5b206fa1",
+    "Timestamp": "2026-05-26T00:17:23.7542005Z",
+    "Command": "dir",
+    "Parameters": "",
+    "Output": " Volume in drive C has no label.\r\n Volume Serial Number is D4D6-6F7E\r\n\r\n Directory of C:\\Code\\gnarshredder\r\n\r\n05/25/2026  08:04 PM    \u003CDIR\u003E          .\r\n05/16/2026  02:54 AM    \u003CDIR\u003E          ..\r\n05/10/2026  05:10 PM    \u003CDIR\u003E          .claude\r\n01/09/2026  02:47 AM             1,163 .gitignore\r\n05/24/2026  09:54 PM    \u003CDIR\u003E          .gnar-history\r\n01/09/2026  02:47 AM             8,095 CHANGELOG.md\r\n05/24/2026  06:26 PM    \u003CDIR\u003E          Docs\r\n01/09/2026  02:47 AM            11,041 DOCUMENTATION_UPDATE_SUMMARY.md\r\n05/25/2026  08:13 PM    \u003CDIR\u003E          GnarShredder\r\n01/09/2026  02:47 AM             6,075 IMPLEMENTATION_SUMMARY.md\r\n01/09/2026  02:47 AM             1,103 LICENSE\r\n01/09/2026  02:47 AM    \u003CDIR\u003E          plans\r\n01/09/2026  02:33 AM                49 README.md\r\n01/09/2026  02:47 AM    \u003CDIR\u003E          research\r\n01/09/2026  02:47 AM             6,822 UI_UPDATE_SUMMARY.md\r\n               7 File(s)         34,348 bytes\r\n               8 Dir(s)  1,432,161,312,768 bytes free\r\n",
+    "ExitCode": 0,
+    "Success": true
+  }
+]

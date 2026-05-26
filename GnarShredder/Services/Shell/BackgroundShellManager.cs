@@ -12,6 +12,7 @@ public record ShellCommandResult(string Output, int ExitCode);
 
 public class BackgroundShellManager
 {
+    private const int MaxQueueSize = 100;
     private readonly Queue<(string Command, LogSource Source, TaskCompletionSource<ShellCommandResult> CompletionSource)> _commandQueue = new();
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private readonly Action<ConsoleLogEntry> _logCallback;
@@ -39,6 +40,16 @@ public class BackgroundShellManager
         await _semaphore.WaitAsync();
         try
         {
+            if (_commandQueue.Count >= MaxQueueSize)
+            {
+                _logCallback(new ConsoleLogEntry
+                {
+                    Level = LogLevel.Warning,
+                    Source = source,
+                    Content = $"Shell command queue full ({MaxQueueSize}), rejecting command"
+                });
+                return new ShellCommandResult("Queue full", -1);
+            }
             _commandQueue.Enqueue((command, source, tcs));
         }
         finally
@@ -101,7 +112,7 @@ public class BackgroundShellManager
             workingDir = AppDomain.CurrentDomain.BaseDirectory;
         }
 
-        var process = new Process
+        using var process = new Process
         {
             StartInfo = new ProcessStartInfo
             {

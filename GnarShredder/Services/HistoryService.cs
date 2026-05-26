@@ -22,6 +22,7 @@ namespace GnarShredder.Services
 
         public void SaveChatSession(ChatSession session)
         {
+            if (session == null) return;
             if (string.IsNullOrWhiteSpace(_config.ProjectDirectory)) return;
             Directory.CreateDirectory(SessionsDir);
             var fileName = $"{session.Id}.json";
@@ -55,6 +56,7 @@ namespace GnarShredder.Services
 
         public void LogShellCommand(ShellCommand command)
         {
+            if (command == null) return;
             if (string.IsNullOrWhiteSpace(_config.ProjectDirectory)) return;
             Directory.CreateDirectory(HistoryDir);
             var commands = LoadShellCommands();
