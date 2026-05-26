@@ -15,12 +15,6 @@ public partial class ChatView : UserControl
     public ChatView()
     {
         InitializeComponent();
-        DataContextChanged += ChatView_DataContextChanged;
-    }
-
-    private void ChatView_DataContextChanged(object sender, System.Windows.DependencyPropertyChangedEventArgs e)
-    {
-        System.Console.WriteLine($"[DEBUG] ChatView DataContext changed from {e.OldValue?.GetType().Name} to {e.NewValue?.GetType().Name}");
     }
 
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)

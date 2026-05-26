@@ -52,7 +52,6 @@ public partial class MainWindow
         if (result == System.Windows.Forms.DialogResult.OK)
         {
             _viewModel.CurrentPath = dialog.SelectedPath;
-            System.Console.WriteLine($"[INFO] Project folder set to: {dialog.SelectedPath}");
         }
     }
 }

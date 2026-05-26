@@ -46,10 +46,8 @@ namespace GnarShredder.Services
                     {
                         await task;
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        // Log error, but continue
-                        System.Console.WriteLine($"Background task error: {ex.Message}");
                     }
                 }
                 else

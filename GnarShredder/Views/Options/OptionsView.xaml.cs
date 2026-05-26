@@ -23,7 +23,6 @@ namespace GnarShredder.Views.Options;
                 _debounceTimer.Stop();
                 _debounceTimer.IsEnabled = false;
             };
-            DataContextChanged += OptionsView_DataContextChanged;
             _debounceTimer.Tick += (s, e) =>
             {
                 _debounceTimer.Stop();
@@ -32,28 +31,17 @@ namespace GnarShredder.Views.Options;
                     if (DataContext is ViewModels.OptionsViewModel vm)
                         vm.Config.NvidiaApiKey = ApiKeyBox.Password;
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    System.Console.WriteLine($"[ERROR] Failed to save API key: {ex.Message}");
                 }
             };
         }
 
-    private void OptionsView_DataContextChanged(object sender, System.Windows.DependencyPropertyChangedEventArgs e)
-    {
-        System.Console.WriteLine($"[DEBUG] OptionsView DataContext changed from {e.OldValue?.GetType().Name} to {e.NewValue?.GetType().Name}");
-    }
-
         private void OptionsView_Loaded(object sender, System.Windows.RoutedEventArgs e)
         {
-                System.Console.WriteLine($"[DEBUG] OptionsView loaded, DataContext type: {DataContext?.GetType().Name}");
-
-                // DataContext should be MainViewModel (inherited), get OptionsViewModel from it
                 if (DataContext is ViewModels.MainViewModel mainVm)
                 {
-                        System.Console.WriteLine($"[DEBUG] Got MainViewModel, setting DataContext to OptionsViewModel");
                         DataContext = mainVm.OptionsViewModel;
-                        // Populate API key in PasswordBox if present (model refresh is handled by MainViewModel.SelectTab)
                         if (DataContext is ViewModels.OptionsViewModel vm)
                         {
                                 ApiKeyBox.Password = vm.Config.NvidiaApiKey ?? string.Empty;
@@ -61,90 +49,47 @@ namespace GnarShredder.Views.Options;
                 }
                 else if (DataContext is ViewModels.OptionsViewModel)
                 {
-                        // Already set correctly — just populate PasswordBox
                         if (DataContext is ViewModels.OptionsViewModel vm)
                         {
                                 ApiKeyBox.Password = vm.Config.NvidiaApiKey ?? string.Empty;
                         }
                 }
-                else
-                {
-                        System.Console.WriteLine($"[DEBUG] OptionsView DataContext is not OptionsViewModel! Type: {DataContext?.GetType().Name}");
-                }
         }
 
 private void OnBrowseClick(object sender, System.Windows.RoutedEventArgs e)
         {
-            // Existing Browse button – keep behavior
+            BrowseForProjectDirectory();
+        }
 
-        System.Console.WriteLine("[DEBUG] OptionsView.OnBrowseClick called");
-        var dialog = new FolderBrowserDialog
+        private void OnSelectProjectFolderClick(object sender, System.Windows.RoutedEventArgs e)
         {
-            Description = "Select Project Directory",
-            ShowNewFolderButton = true
-        };
+            BrowseForProjectDirectory();
+        }
 
-        if (dialog.ShowDialog() == DialogResult.OK)
+        private void BrowseForProjectDirectory()
         {
-            System.Console.WriteLine($"[DEBUG] User selected directory: {dialog.SelectedPath}");
-            var viewModel = DataContext as ViewModels.OptionsViewModel;
-            if (viewModel != null)
+            var dialog = new FolderBrowserDialog
             {
-                System.Console.WriteLine($"[DEBUG] Setting ProjectDirectory to: {dialog.SelectedPath}");
-                viewModel.Config.ProjectDirectory = dialog.SelectedPath;
-                System.Console.WriteLine($"[DEBUG] ProjectDirectory set, auto-save should trigger");
-            }
-            else
-            {
-                System.Console.WriteLine($"[DEBUG] DataContext is not OptionsViewModel, it's: {DataContext?.GetType().Name}");
-            }
-        }
-        else
-        {
-            System.Console.WriteLine("[DEBUG] User cancelled directory selection");
-        }
-    }
+                Description = "Select Project Directory",
+                ShowNewFolderButton = true
+            };
 
-    private void OnSelectProjectFolderClick(object sender, System.Windows.RoutedEventArgs e)
-    {
-        System.Console.WriteLine("[DEBUG] OptionsView.OnSelectProjectFolderClick called");
-        var dialog = new FolderBrowserDialog
-        {
-            Description = "Select Project Directory (ellipsis button)",
-            ShowNewFolderButton = true
-        };
-        if (dialog.ShowDialog() == DialogResult.OK)
-        {
-            System.Console.WriteLine($"[DEBUG] User selected project folder via ellipsis: {dialog.SelectedPath}");
-            var viewModel = DataContext as ViewModels.OptionsViewModel;
-            if (viewModel != null)
+            if (dialog.ShowDialog() == DialogResult.OK)
             {
-                viewModel.Config.ProjectDirectory = dialog.SelectedPath;
-                System.Console.WriteLine($"[DEBUG] ProjectDirectory set to: {dialog.SelectedPath}");
-            }
-            else
-            {
-                System.Console.WriteLine($"[DEBUG] DataContext not OptionsViewModel: {DataContext?.GetType().Name}");
+                var viewModel = DataContext as ViewModels.OptionsViewModel;
+                if (viewModel != null)
+                {
+                    viewModel.Config.ProjectDirectory = dialog.SelectedPath;
+                }
             }
         }
-        else
-        {
-            System.Console.WriteLine("[DEBUG] User cancelled ellipsis folder selection");
-        }
-    }
 
     private void OnSaveApiKeyClick(object sender, System.Windows.RoutedEventArgs e)
     {
         var viewModel = DataContext as ViewModels.OptionsViewModel;
         if (viewModel != null)
         {
-            // PasswordBox named ApiKeyBox defined in XAML
             viewModel.Config.NvidiaApiKey = ApiKeyBox.Password;
-            System.Console.WriteLine("[DEBUG] NVIDIA API key saved to config");
-        }
-        else
-        {
-            System.Console.WriteLine($"[DEBUG] DataContext is not OptionsViewModel, it's: {DataContext?.GetType().Name}");
         }
     }
 

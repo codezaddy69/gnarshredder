@@ -23,13 +23,12 @@ namespace GnarShredder.ViewModels
         public string SelectedPath
         {
             get => _selectedPath;
-            set
-            {
-                System.Console.WriteLine($"[DEBUG] SelectedPath changing from '{_selectedPath}' to '{value}'");
-                _selectedPath = value;
-                OnPropertyChanged();
-                LoadFolderContents();
-            }
+        set
+        {
+            _selectedPath = value;
+            OnPropertyChanged();
+            LoadFolderContents();
+        }
         }
 
     public TextDocument TextDocument
@@ -54,7 +53,6 @@ namespace GnarShredder.ViewModels
         public ProjectViewModel(Models.Core.AppConfig config)
         {
         _config = config ?? throw new ArgumentNullException(nameof(config));
-        System.Console.WriteLine("[DEBUG] ProjectViewModel constructor called");
         _textDocument = new TextDocument();
         OpenFileCommand = new RelayCommand<FileSystemItem>(OpenFile, CanOpenFile);
         EditFileCommand = new RelayCommand(EditFile, () => !string.IsNullOrEmpty(SelectedPath));
@@ -69,21 +67,17 @@ namespace GnarShredder.ViewModels
             try
             {
                 var rootPath = _config.ProjectDirectory;
-                System.Console.WriteLine($"[DEBUG] Loading file tree for project directory: '{rootPath}'");
 
                 if (string.IsNullOrWhiteSpace(rootPath))
                 {
-                    System.Console.WriteLine("[DEBUG] Project directory is null or empty");
                     return;
                 }
 
                 if (!Directory.Exists(rootPath))
                 {
-                    System.Console.WriteLine($"[DEBUG] Project directory does not exist: '{rootPath}'");
                     return;
                 }
 
-                System.Console.WriteLine($"[DEBUG] Loading file tree from: '{rootPath}'");
                 FileTree.Clear();
                 var rootItem = new FileSystemItem(rootPath, true);
                 LoadDirectory(rootItem);
@@ -91,12 +85,9 @@ namespace GnarShredder.ViewModels
                 {
                     FileTree.Add(child);
                 }
-                System.Console.WriteLine($"[DEBUG] File tree loaded with {FileTree.Count} items from root");
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                System.Console.WriteLine($"[DEBUG] Exception in LoadFileTree: {ex.Message}");
-                System.Console.WriteLine($"[ERROR] Error loading file tree: {ex.Message}");
             }
         }
 
@@ -105,65 +96,51 @@ namespace GnarShredder.ViewModels
             try
             {
                 var directories = Directory.GetDirectories(directoryItem.Path);
-                System.Console.WriteLine($"[DEBUG] Found {directories.Length} directories in {directoryItem.Path}");
                 foreach (var dir in directories)
                 {
                     var dirItem = new FileSystemItem(dir, true);
                     directoryItem.Children.Add(dirItem);
-                    System.Console.WriteLine($"[DEBUG] Added directory: {dirItem.Name}");
                 }
 
                 var files = Directory.GetFiles(directoryItem.Path);
-                System.Console.WriteLine($"[DEBUG] Found {files.Length} files in {directoryItem.Path}");
                 foreach (var file in files)
                 {
                     var fileItem = new FileSystemItem(file, false);
                     directoryItem.Children.Add(fileItem);
-                    System.Console.WriteLine($"[DEBUG] Added file: {fileItem.Name}");
                 }
-                System.Console.WriteLine($"[DEBUG] Total children added to {directoryItem.Name}: {directoryItem.Children.Count}");
             }
-            catch (UnauthorizedAccessException ex)
+            catch (UnauthorizedAccessException)
             {
-                System.Console.WriteLine($"[DEBUG] Access denied for {directoryItem.Path}: {ex.Message}");
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                System.Console.WriteLine($"[DEBUG] Error loading directory {directoryItem.Path}: {ex.Message}");
             }
         }
 
         private void LoadFolderContents()
         {
-            System.Console.WriteLine($"[DEBUG] LoadFolderContents called with SelectedPath: '{SelectedPath}'");
             try
             {
                 FolderContents.Clear();
                 if (string.IsNullOrWhiteSpace(SelectedPath) || !Directory.Exists(SelectedPath))
                 {
-                    System.Console.WriteLine($"[DEBUG] SelectedPath invalid or does not exist: '{SelectedPath}'");
                     return;
                 }
 
                 var directories = Directory.GetDirectories(SelectedPath);
-                System.Console.WriteLine($"[DEBUG] Found {directories.Length} subdirectories in {SelectedPath}");
                 foreach (var dir in directories)
                 {
                     FolderContents.Add(new FileSystemItem(dir, true));
                 }
 
                 var files = Directory.GetFiles(SelectedPath);
-                System.Console.WriteLine($"[DEBUG] Found {files.Length} files in {SelectedPath}");
                 foreach (var file in files)
                 {
                     FolderContents.Add(new FileSystemItem(file, false));
                 }
-                System.Console.WriteLine($"[DEBUG] FolderContents populated with {FolderContents.Count} items");
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                System.Console.WriteLine($"[DEBUG] Exception in LoadFolderContents: {ex.Message}");
-                System.Console.WriteLine($"[ERROR] Error loading folder contents: {ex.Message}");
             }
         }
 
@@ -174,34 +151,26 @@ namespace GnarShredder.ViewModels
 
         private void OpenFile(FileSystemItem item)
         {
-            System.Console.WriteLine($"[DEBUG] OpenFile called with item: {item?.Name}, IsDirectory: {item?.IsDirectory}");
             if (item == null || item.IsDirectory)
             {
-                System.Console.WriteLine("[DEBUG] OpenFile aborted: item null or directory");
                 return;
             }
 
             try
             {
                 IsFileLoading = true;
-                System.Console.WriteLine($"[DEBUG] Reading file: {item.Path}");
                 TextDocument = new TextDocument(File.ReadAllText(item.Path));
                 var ext = Path.GetExtension(item.Path);
                 var definition = HighlightingManager.Instance.GetDefinitionByExtension(ext);
-                System.Console.WriteLine($"[DEBUG] Extension: {ext}, Definition: {definition?.Name ?? "null"}");
                 SyntaxHighlighting = definition;
                 SelectedPath = item.Path;
-                System.Console.WriteLine($"[DEBUG] File loaded, content length: {TextDocument.TextLength}, SelectedPath set to: {item.Path}");
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                System.Console.WriteLine($"[DEBUG] Exception in OpenFile: {ex.Message}");
-                System.Console.WriteLine($"[ERROR] Error opening file: {ex.Message}");
             }
             finally
             {
                 IsFileLoading = false;
-                System.Console.WriteLine("[DEBUG] OpenFile completed, IsFileLoading set to false");
             }
         }
 
@@ -217,9 +186,8 @@ namespace GnarShredder.ViewModels
                     UseShellExecute = true
                 });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                System.Console.WriteLine($"[ERROR] Error launching editor: {ex.Message}");
             }
         }
 
@@ -235,11 +203,9 @@ namespace GnarShredder.ViewModels
                 var timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
                 var backupPath = Path.Combine(backupDir, $"{Path.GetFileNameWithoutExtension(fileName)}_backup_{timestamp}{Path.GetExtension(fileName)}");
                 File.Copy(SelectedPath, backupPath);
-                System.Console.WriteLine($"[INFO] Backup created: {backupPath}");
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                System.Console.WriteLine($"[ERROR] Error creating backup: {ex.Message}");
             }
         }
 
@@ -250,39 +216,38 @@ namespace GnarShredder.ViewModels
             try
             {
                 var commitMessage = Microsoft.VisualBasic.Interaction.InputBox("Enter commit message:", "Git Commit", "Updated file");
-                if (!string.IsNullOrEmpty(commitMessage))
+                if (string.IsNullOrEmpty(commitMessage)) return;
+
+                var psi = new System.Diagnostics.ProcessStartInfo
                 {
-                    var psi = new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = "git",
-                        Arguments = $"add \"{SelectedPath}\" && git commit -m \"{commitMessage}\"",
-                        WorkingDirectory = _config.ProjectDirectory,
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true,
-                        CreateNoWindow = true
-                    };
-                    var process = System.Diagnostics.Process.Start(psi);
-                    if (process != null)
-                    {
-                        process.WaitForExit();
-                        if (process.ExitCode == 0)
-                        {
-                            System.Console.WriteLine("[INFO] File committed to git.");
-                        }
-                        else
-                        {
-                            System.Console.WriteLine("[ERROR] Git commit failed.");
-                        }
-                    }
-                    else
-                    {
-                        System.Console.WriteLine("[ERROR] Failed to start git process.");
-                    }
+                    FileName = "git",
+                    WorkingDirectory = _config.ProjectDirectory,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    CreateNoWindow = true
+                };
+
+                psi.ArgumentList.Add("add");
+                psi.ArgumentList.Add(SelectedPath);
+                var process = System.Diagnostics.Process.Start(psi);
+                if (process != null)
+                {
+                    process.WaitForExit();
+                    if (process.ExitCode != 0) return;
+                }
+
+                psi.ArgumentList.Clear();
+                psi.ArgumentList.Add("commit");
+                psi.ArgumentList.Add("-m");
+                psi.ArgumentList.Add(commitMessage);
+                process = System.Diagnostics.Process.Start(psi);
+                if (process != null)
+                {
+                    process.WaitForExit();
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                System.Console.WriteLine($"[ERROR] Error with git commit: {ex.Message}");
             }
         }
     }
@@ -301,15 +266,12 @@ namespace GnarShredder.ViewModels
             get => _isExpanded;
             set
             {
-                System.Console.WriteLine($"[DEBUG] IsExpanded changing for {Name} from {_isExpanded} to {value}");
                 if (_isExpanded != value)
                 {
                     _isExpanded = value;
                     OnPropertyChanged();
                     if (value && IsDirectory && Children.Count == 0)
                     {
-                        // Lazy load children
-                        System.Console.WriteLine($"[DEBUG] Lazy loading children for {Name}");
                         LoadChildren();
                     }
                 }
@@ -324,34 +286,28 @@ namespace GnarShredder.ViewModels
 
         private void LoadChildren()
         {
-            System.Console.WriteLine($"[DEBUG] LoadChildren called for {Name} (IsDirectory: {IsDirectory})");
             try
             {
                 if (IsDirectory)
                 {
                     var directories = Directory.GetDirectories(Path);
-                    System.Console.WriteLine($"[DEBUG] LoadChildren found {directories.Length} subdirs for {Name}");
                     foreach (var dir in directories)
                     {
                         Children.Add(new FileSystemItem(dir, true));
                     }
 
                     var files = Directory.GetFiles(Path);
-                    System.Console.WriteLine($"[DEBUG] LoadChildren found {files.Length} files for {Name}");
                     foreach (var file in files)
                     {
                         Children.Add(new FileSystemItem(file, false));
                     }
                 }
-                System.Console.WriteLine($"[DEBUG] LoadChildren completed for {Name}, Children count: {Children.Count}");
             }
-            catch (UnauthorizedAccessException ex)
+            catch (UnauthorizedAccessException)
             {
-                System.Console.WriteLine($"[DEBUG] Access denied in LoadChildren for {Name}: {ex.Message}");
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                System.Console.WriteLine($"[DEBUG] Error in LoadChildren for {Name}: {ex.Message}");
             }
         }
 

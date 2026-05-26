@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows.Input;
@@ -95,14 +96,13 @@ public class ProjectViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            // TODO: Add logging
             System.Diagnostics.Debug.WriteLine($"Error loading project files: {ex.Message}");
         }
     }
 
     private ProjectFile CreateProjectFileFromDirectory(DirectoryInfo directory)
     {
-        var projectFile = new ProjectFile
+        var root = new ProjectFile
         {
             Name = directory.Name,
             FullPath = directory.FullName,
@@ -111,37 +111,46 @@ public class ProjectViewModel : ViewModelBase
             Type = FileType.Other
         };
 
-        try
-        {
-            // Add subdirectories
-            foreach (var subDir in directory.GetDirectories())
-            {
-                var child = CreateProjectFileFromDirectory(subDir);
-                projectFile.Children.Add(child);
-            }
+        var stack = new Stack<(DirectoryInfo Dir, ProjectFile Node)>();
+        stack.Push((directory, root));
 
-            // Add files in this directory
-            foreach (var file in directory.GetFiles())
+        while (stack.Count > 0)
+        {
+            var (dir, node) = stack.Pop();
+            try
             {
-                var fileProjectFile = new ProjectFile
+                foreach (var subDir in dir.GetDirectories())
                 {
-                    Name = file.Name,
-                    FullPath = file.FullName,
-                    Extension = file.Extension,
-                    Size = file.Length,
-                    LastModified = file.LastWriteTimeUtc,
-                    IsDirectory = false,
-                    Type = GetFileType(file.Extension)
-                };
-                projectFile.Children.Add(fileProjectFile);
+                    var child = new ProjectFile
+                    {
+                        Name = subDir.Name,
+                        FullPath = subDir.FullName,
+                        IsDirectory = true,
+                        LastModified = subDir.LastWriteTimeUtc,
+                        Type = FileType.Other
+                    };
+                    node.Children.Add(child);
+                    stack.Push((subDir, child));
+                }
+
+                foreach (var file in dir.GetFiles())
+                {
+                    node.Children.Add(new ProjectFile
+                    {
+                        Name = file.Name,
+                        FullPath = file.FullName,
+                        Extension = file.Extension,
+                        Size = file.Length,
+                        LastModified = file.LastWriteTimeUtc,
+                        IsDirectory = false,
+                        Type = GetFileType(file.Extension)
+                    });
+                }
             }
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Skip directories we can't access
+            catch (UnauthorizedAccessException) { }
         }
 
-        return projectFile;
+        return root;
     }
 
     private void PopulateFlatFiles(DirectoryInfo directory)
