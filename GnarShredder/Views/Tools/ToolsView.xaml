@@ -6,59 +6,179 @@
     mc:Ignorable="d"
     d:DesignHeight="450" d:DesignWidth="800">
 
-    <ScrollViewer Background="Transparent">
-        <StackPanel Margin="20">
-            <TextBlock Text="File Reading Tool"
-                       Style="{StaticResource BaseTextStyle}"
-                       FontWeight="SemiBold"
-                       FontSize="18"
-                       Margin="0,0,0,20" />
-
-            <CheckBox Content="Enable File Reading"
-                      IsChecked="{Binding Config.ToolsEnabled}"
-                      Foreground="{StaticResource TextBrush}"
-                      Margin="0,0,0,20" />
-
-            <TextBlock Text="System Prompt (tells the AI it can read files)"
-                       Style="{StaticResource BaseTextStyle}"
-                       FontWeight="SemiBold"
-                       Margin="0,0,0,10" />
-            <TextBox AcceptsReturn="True"
-                     TextWrapping="Wrap"
-                     Padding="12,8"
-                     MinHeight="120"
-                     Background="{StaticResource SecondaryBrush}"
-                     Foreground="{StaticResource TextBrush}"
+    <Grid Background="Transparent">
+        <TabControl SelectedIndex="0"
+                     Background="{StaticResource PrimaryBrush}"
                      BorderThickness="0"
-                     Text="{Binding Config.CustomSystemPrompt, UpdateSourceTrigger=LostFocus}"
-                     Margin="0,0,0,20" />
+                     Margin="10">
+            <TabItem Header="📂 File Tools" Style="{StaticResource DarkTabItemStyle}">
+                <ScrollViewer Background="{StaticResource PrimaryBrush}">
+                    <StackPanel Margin="15">
+                        <TextBlock Text="File Reading &amp; Browsing Tools"
+                                   Style="{StaticResource BaseTextStyle}"
+                                   FontWeight="SemiBold"
+                                   FontSize="16"
+                                   Margin="0,0,0,15" />
 
-            <TextBlock Text="Read Tool Script (optional — external executable or script)"
-                       Style="{StaticResource BaseTextStyle}"
-                       FontWeight="SemiBold"
-                       Margin="0,0,0,10" />
-            <Grid Margin="0,0,0,20">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox Grid.Column="0"
-                         Padding="12,8"
-                         Background="{StaticResource SecondaryBrush}"
-                         Foreground="{StaticResource TextBrush}"
-                         BorderThickness="0"
-                         Text="{Binding Config.ReadToolScriptPath, UpdateSourceTrigger=LostFocus}" />
-                <Button Grid.Column="1"
-                        Content="Browse"
-                        Command="{Binding BrowseScriptPathCommand}"
-                        Style="{StaticResource GlassButtonStyle}"
-                        Margin="5,0,0,0" />
-            </Grid>
+                        <ItemsControl ItemsSource="{Binding FileTools}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource SecondaryBrush}"
+                                            CornerRadius="8"
+                                            Padding="12"
+                                            Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontWeight="Bold"
+                                                       FontSize="14"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                            <TextBlock Text="{Binding Description}"
+                                                       TextWrapping="Wrap"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource TextBrush}"
+                                                       Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
-            <CheckBox Content="Allow reading files outside the project directory"
-                      IsChecked="{Binding Config.AllowOutsideProjectRead}"
-                      Foreground="{StaticResource TextBrush}"
-                      Margin="0,0,0,20" />
-        </StackPanel>
-    </ScrollViewer>
+                        <CheckBox Content="Enable File Reading"
+                                  IsChecked="{Binding Config.ToolsEnabled}"
+                                  Foreground="{StaticResource TextBrush}"
+                                  Margin="0,10,0,0" />
+                        <CheckBox Content="Allow reading files outside the project directory"
+                                  IsChecked="{Binding Config.AllowOutsideProjectRead}"
+                                  Foreground="{StaticResource TextBrush}"
+                                  Margin="0,10,0,10" />
+                        <TextBlock Text="Read Tool Script (optional — external executable or script)"
+                                   Style="{StaticResource BaseTextStyle}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,8" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0"
+                                     Padding="12,8"
+                                     Background="{StaticResource SecondaryBrush}"
+                                     Foreground="{StaticResource TextBrush}"
+                                     BorderThickness="0"
+                                     Text="{Binding Config.ReadToolScriptPath, UpdateSourceTrigger=LostFocus}" />
+                            <Button Grid.Column="1"
+                                    Content="Browse"
+                                    Command="{Binding BrowseScriptPathCommand}"
+                                    Style="{StaticResource GlassButtonStyle}"
+                                    Margin="5,0,0,0" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="🔍 Search Tools" Style="{StaticResource DarkTabItemStyle}">
+                <ScrollViewer Background="{StaticResource PrimaryBrush}">
+                    <StackPanel Margin="15">
+                        <TextBlock Text="Content &amp; Name Search Tools"
+                                   Style="{StaticResource BaseTextStyle}"
+                                   FontWeight="SemiBold"
+                                   FontSize="16"
+                                   Margin="0,0,0,15" />
+
+                        <ItemsControl ItemsSource="{Binding SearchTools}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource SecondaryBrush}"
+                                            CornerRadius="8"
+                                            Padding="12"
+                                            Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontWeight="Bold"
+                                                       FontSize="14"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                            <TextBlock Text="{Binding Description}"
+                                                       TextWrapping="Wrap"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource TextBrush}"
+                                                       Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="Enabled Tools"
+                                   Style="{StaticResource BaseTextStyle}"
+                                   FontWeight="SemiBold"
+                                   FontSize="14"
+                                   Foreground="{StaticResource AccentBrush}"
+                                   Margin="0,15,0,8" />
+                        <CheckBox Content="Enable Grep Search"
+                                  IsChecked="{Binding Config.EnableGrepSearch}"
+                                  Foreground="{StaticResource TextBrush}"
+                                  Margin="0,0,0,5" />
+                        <CheckBox Content="Enable Glob Search"
+                                  IsChecked="{Binding Config.EnableGlobSearch}"
+                                  Foreground="{StaticResource TextBrush}"
+                                  Margin="0,0,0,5" />
+                        <CheckBox Content="Enable Find File"
+                                  IsChecked="{Binding Config.EnableFindFile}"
+                                  Foreground="{StaticResource TextBrush}"
+                                  Margin="0,0,0,15" />
+
+                        <Border Background="{StaticResource SecondaryBrush}"
+                                CornerRadius="8"
+                                Padding="12"
+                                Margin="0,10,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Search Limits"
+                                           FontWeight="SemiBold"
+                                           FontSize="14"
+                                           Foreground="{StaticResource AccentBrush}"
+                                           Margin="0,0,0,8" />
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0"
+                                               Text="Max Results:"
+                                               Foreground="{StaticResource TextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <TextBox Grid.Row="0" Grid.Column="1"
+                                             Text="{Binding Config.SearchMaxResults, UpdateSourceTrigger=LostFocus}"
+                                             Padding="8,4"
+                                             Width="100"
+                                             HorizontalAlignment="Left"
+                                             Background="{StaticResource PrimaryBrush}"
+                                             Foreground="{StaticResource TextBrush}"
+                                             BorderBrush="{StaticResource TextDimBrush}"
+                                             BorderThickness="1"
+                                             Margin="0,0,0,5" />
+                                    <TextBlock Grid.Row="1" Grid.Column="0"
+                                               Text="Max File Size:"
+                                               Foreground="{StaticResource TextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <TextBox Grid.Row="1" Grid.Column="1"
+                                             Text="{Binding Config.SearchMaxFileSize, UpdateSourceTrigger=LostFocus}"
+                                             Padding="8,4"
+                                             Width="100"
+                                             HorizontalAlignment="Left"
+                                             Background="{StaticResource PrimaryBrush}"
+                                             Foreground="{StaticResource TextBrush}"
+                                             BorderBrush="{StaticResource TextDimBrush}"
+                                             BorderThickness="1" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
 </UserControl>

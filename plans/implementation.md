@@ -1,147 +1,176 @@
-# 🏗️ Implementation Plan: Codebase Audit
+# 🌊 GnarShredder Image Gen Rewrite — Implementation Plan
 
-## 📋 Summary
+## Plan Summary
 
-Clean up the entire GnarShredder codebase in one pass: **delete all dead code**, **bolt on defensive guards** everywhere they're missing, **add comments** to the confusing bits, and **flush out debug noise**. Net reduction of ~800 lines, zero behavior changes.
+Fix the Image Gen tab to:
+1. **Fetch authoritative model list from NVIDIA API** on tab open (like chat models)
+2. **Auto-detect API protocol** per model (OpenAI-compatible vs NVCF)
+3. **Clean up console logging** — max 3 rich lines per event, no meta-spam
+4. **Surfer-themed names** for new/rewritten methods
 
 ---
 
-## 🌳 File Tree
+## Viz Tree Visualization
 
 ```
-plans/implementation.md                                  (this file)
-├── DELETED (16 items)
-│   ├── Helpers/AnimationHelper.cs
-│   ├── Startup/StartupCoordinator.cs
-│   ├── Views/Dialogs/ProjectPickerDialog.cs
-│   ├── Services/CLI/Shared/CliOutputParser.cs
-│   ├── ViewModels/Shared/StatusBarViewModel.cs
-│   ├── Models/Core/NvidiaSettings.cs
-│   ├── tools/*.cs (9 files)
-│   ├── MethodLister/ (entire)
-│   ├── ModelInfo/ (entire)
-│   └── ListMethods.cs
-├── MODIFIED (25 files)
-│   ├── App.xaml.cs                        (DI reg fix)
-│   ├── App.xaml                           (converter reg fix)
-│   ├── Styles.xaml                        (style removal)
-│   ├── GnarShredder.csproj                (remove Compile Remove)
-│   ├── Models/Core/AppConfig.cs           (stale comment, 8 props + 3 methods removed)
-│   ├── ViewModels/MainViewModel.cs        (SaveConfigCommand + StatusBar prop removed)
-│   ├── ViewModels/OptionsViewModel.cs     (4 color commands removed, null guard, thread safety)
-│   ├── ViewModels/ToolsViewModel.cs       (dead logger param removed)
-│   ├── ViewModels/Chat/ChatViewModel.cs   (guards, dead code, comment dedup, log consolidate)
-│   ├── ViewModels/Console/ConsoleViewModel.cs (HttpClient reuse fix)
-│   ├── ViewModels/ImageGen/ImageGenViewModel.cs (MemoryStream using, b64 guard, magic # comments)
-│   ├── ViewModels/ProjectViewModel.cs     (command injection fix, null guard, iterative dir)
-│   ├── ViewModels/Project/ProjectViewModel.cs (null guard, iterative dir, TODO→logger)
-│   ├── ViewModels/HistoryViewModel.cs     (null guard on ChatViewModel access)
-│   ├── Services/CLI/NvidiaProvider.cs     (Process using, null-forgiving fix, IDisposable, ctor)
-│   ├── Services/CLI/CliService.cs         (prompt null check)
-│   ├── Services/Logging/ConsoleLogger.cs  (null guards, Application.Current safety)
-│   ├── Services/HistoryService.cs         (null param guards)
-│   ├── Services/Shell/BackgroundShellManager.cs (Process using, channel cap)
-│   ├── Services/BackgroundTaskService.cs  (Task.Delay try-catch, channel cap)
-│   ├── Views/Options/OptionsView.xaml.cs  (debug purge, timer dispose, browse consolidate)
-│   ├── Views/ProjectView.xaml.cs          (debug purge)
-│   ├── Views/Chat/ChatView.xaml           (dead binding removed)
-│   └── Helpers/UI/GlassEffectHelper.cs    (DWM constant comment)
+🏄 User → ImageGen tab
+  ├── DawnPatrol_RefreshModelsAsync()
+  │   ├── GET /v1/models via OpenAIClient
+  │   ├── SussOut_IsImageGenModel() filter
+  │   └── Merge + dispatch to UI ObservableCollection
+  │
+  └── Pipeline_Generate()
+      ├── Shred_GenerateOpenAICompatible()
+      │   └── POST {baseUrl}/images/generations
+      ├── Shred_GenerateNVCFBFL()
+      │   └── POST https://ai.api.nvidia.com/v1/genai/black-forest-labs/{model}
+      └── Shred_GenerateNVCFStability()
+          └── POST https://ai.api.nvidia.com/v1/genai/stabilityai/{model}
 ```
 
----
+## Files Involved
 
-## 🔍 Investigation Results
+```
+GnarShredder/
+├── ViewModels/
+│   ├── ImageGen/
+│   │   └── ImageGenViewModel.cs       ← 17 changes (primary target)
+│   └── MainViewModel.cs               ← +6 lines (tab refresh trigger)
+└── plans/
+    └── implementation.md              ← this file
+```
 
-- **16 dead files** identified — zero callers across the entire codebase
-- **10 high-severity** defensive gaps: NRE risks, undisposed resources, command injection
-- **12 medium-severity** issues: unbounded queues, thread safety, null-forgiving operators
-- **35 files** with zero comments; critical magic numbers undocumented
-- **~50 debug Console.WriteLine** calls to purge
+## Systems Involved
 
----
+```
+ImageGenViewModel     — Core logic: generate, cancel, refresh, log
+MainViewModel         — Tab switching → triggers refresh
+OptionsViewModel      — Pattern reference for model refresh
+AppConfig             — Config properties (unchanged)
+ConsoleLogger         — Logging (unchanged API, cleaner calls)
+NVIDIA APIs           — Model list + image gen endpoints
+```
 
-## ✅ Needs List (62 steps)
+## Glossary
 
-### Phase 1: 🗑️ Delete (safe removals)
-1. Delete `tools/*.cs` (9 files)
-2. Delete `ListMethods.cs`
-3. Delete `MethodLister/` entire
-4. Delete `ModelInfo/` entire
-5. Delete `Helpers/AnimationHelper.cs`
-6. Delete `Startup/StartupCoordinator.cs`
-7. Delete `Views/Dialogs/ProjectPickerDialog.cs`
-8. Delete `Services/CLI/Shared/CliOutputParser.cs`
-9. Delete `ViewModels/Shared/StatusBarViewModel.cs`
-10. Delete `Models/Core/NvidiaSettings.cs`
-11. Remove `<Compile Remove="tools\*.cs" />` from `.csproj`
+| Term | Meaning |
+|---|---|
+| **OpenAI-compatible** | `POST /v1/images/generations` — uses `model`, `prompt`, `n`, `width/height` |
+| **NVCF** | NVIDIA Cloud Functions — per-model endpoint at `https://ai.api.nvidia.com/v1/genai/{vendor}/{model}` |
+| **BFL** | Black Forest Labs — FLUX models |
+| **Pipeline** | Surfer name for `Generate()` — riding the perfect wave |
+| **Dawn Patrol** | Surfer name for refresh — checking conditions early |
+| **Suss Out** | Surfer lingo for figure out / analyze |
+| **Wipeout** | Cancel — when you eat it |
+| **Beach Log** | Console logging — recording the session |
+| **Shred** | Process — tearing it up |
+| **Trim** | Adjust — finding the right line |
+| **Washout** | Clear — washed out set |
+| **Guesstimate** | Estimate — surf conditions guesstimation |
 
-### Phase 2: 🧹 Prune (dead code within files)
-12. AppConfig.cs — delete 8 legacy properties + backing fields
-13. AppConfig.cs — delete `FindGeminiExecutable()`, `FindOpencodeExecutable()`, `GetNvidiaSettings()`, `Log()`
-14. AppConfig.cs — fix stale class comment
-15. MainViewModel.cs — delete `SaveConfigCommand` + handler
-16. MainViewModel.cs — delete `StatusBarViewModel` property + instantiation
-17. OptionsViewModel.cs — delete 4 color-picker commands
-18. OptionsView.xaml.cs — delete `OnTestButtonClick`
-19. ChatViewModel.cs — remove `if(true)` wrappers (2 spots)
-20. ChatViewModel.cs — remove duplicate comment
-21. ChatViewModel.cs — remove unused `using System.Net.Http`
-22. ChatViewModel.cs — consolidate redundant logs
-23. App.xaml — remove 3 converter registrations
-24. Styles.xaml — remove `TabButtonStyle`
-25. ChatView.xaml — remove dead `DualCliManager` binding
+## Investigation Results
 
-### Phase 3: 🛡️ Defensive (null guards, disposals, safety)
-26. HistoryViewModel.cs — add ctor null guard + guard ChatViewModel access
-27. `ProjectViewModel.cs` (root) — add config null guard
-28. `Project/ProjectViewModel.cs` — add config null guard
-29. ToolsViewModel.cs — remove dead `ConsoleLogger` param
-30. ConsoleLogger.cs — null guards on `entry`, `filePath`, `collection`
-31. ConsoleLogger.cs — `Application.Current?.Dispatcher?.Invoke`
-32. CliService.cs — prompt null guard
-33. HistoryService.cs — null guards on session, command
-34. NvidiaProvider.cs — `Process` `using var`
-35. NvidiaProvider.cs — replace `_chatClient!` with null check
-36. NvidiaProvider.cs — `IDisposable` for `PropertyChanged` unsub
-37. NvidiaProvider.cs — clamp Temperature 0.0–2.0
-38. NvidiaProvider.cs — remove unused `IOptions` ctor param
-39. BackgroundShellManager.cs — `Process` `using var`
-40. BackgroundShellManager.cs — bounded queue (Channel cap 100)
-41. BackgroundTaskService.cs — `Task.Delay` try-catch
-42. BackgroundTaskService.cs — bounded queue
-43. ChatViewModel.cs — guards on `parts[0].Substring(6)` + `Replace`
-44. ImageGenViewModel.cs — `MemoryStream` `using` (2 spots)
-45. ImageGenViewModel.cs — b64 null guard
-46. ConsoleViewModel.cs — inject `IHttpClientFactory`
-47. OptionsViewModel.cs — dispatch UI thread on PropertyChanged
-48. OptionsView.xaml.cs — dispose debounce timer
+**OptionsViewModel model refresh** (pattern reference):
+- `Interlocked.CompareExchange` guard against concurrent refresh
+- Uses `OpenAIClient.GetOpenAIModelClient().GetModelsAsync()`
+- Returns typed `OpenAIModel` objects with `Id`, `OwnedBy`, `CreatedAt`
+- Dispatches UI updates via `Application.Current.Dispatcher.InvokeAsync`
 
-### Phase 4: 🛗 Refactor (structural changes)
-49. `ProjectViewModel.cs` (root) — iterative `LoadDirectory`
-50. `Project/ProjectViewModel.cs` — iterative `CreateProjectFileFromDirectory`
-51. `ProjectViewModel.cs` (root) — `GitCommit`: `ProcessStartInfo.ArgumentList`
-52. OptionsView.xaml.cs — consolidate `OnBrowseClick` + `OnSelectProjectFolderClick`
-53. App.xaml.cs — remove `NvidiaSettings` DI registration
+**ImageGenViewModel current state:**
+- `ImageGenModels` = hardcoded `List<ImageGenModelOption>` (6 entries, 3 invalid)
+- `Generate()` always hits `{baseUrl}/images/generations` — 404s for unsupported models
+- Response parsed as `data[].b64_json` only
+- `DebugLog()` writes 15+ noisy lines per generation to `gshred-imggen-debug.log`
 
-### Phase 5: 💬 + 🧹 Comments + Debug Cleanup
-54. OptionsView.xaml.cs — purge all 20 `Console.WriteLine` DEBUG
-55. ProjectView.xaml.cs — purge all 8 `Console.WriteLine` DEBUG
-56. `ProjectViewModel.cs` (root) — purge all 35 `Console.WriteLine` DEBUG
-57. ChatViewModel.cs — add `400k` context comment
-58. ImageGenViewModel.cs — add magic number comments (`750.0`, `1.3`, `0.0001`)
-59. GlassEffectHelper.cs — add DWM constant comment
-60. OptionsViewModel.cs — add `Interlocked` re-entrancy comment
-61. BackgroundShellManager.cs — add cross-platform comment
-62. `Project/ProjectViewModel.cs` — replace `TODO` with actual `logger.LogError`
+**MainViewModel tab switch:**
+- `SelectTab()` already dispatches async refresh tasks per tab (Options, History)
+- Pattern: `_ = Task.Run(async () => { await vm.RefreshAsync(); })`
 
----
+**NVCF endpoint formats (per NVIDIA docs):**
+- BFL models: `{ prompt, width, height, cfg_scale, mode, samples, seed, steps }`
+- Stability models: `{ prompt, aspect_ratio, cfg_scale, mode, model, negative_prompt, output_format, seed, steps }`
+- Response format undocumented — fallback parser tries 3 formats
 
-## 📊 Stats
+## Needs List
+
+### File: `ImageGenViewModel.cs` — 17 changes
+
+| # | Change | Type | Surfer Name |
+|---|---|---|---|
+| 1 | Add `ImageGenProtocol` enum | New | — |
+| 2 | Add `Protocol` to `ImageGenModelOption` | Modify | — |
+| 3 | `ImageGenModels` → `ObservableCollection` | Modify | — |
+| 4 | Add `_refreshBusy` field | New | — |
+| 5 | Add async model refresh | New | `DawnPatrol_RefreshModelsAsync` |
+| 6 | Add image-gen filter | New | `SussOut_IsImageGenModel` |
+| 7 | Add display-name formatter | New | `WaxUp_FormatModelName` |
+| 8 | Rework `Generate()` → protocol switch | Rewrite | `Pipeline_Generate` |
+| 9 | Add OpenAI-compatible generator | New | `Shred_GenerateOpenAICompatible` |
+| 10 | Add BFL-NVCF generator | New | `Shred_GenerateNVCFBFL` |
+| 11 | Add Stability-NVCF generator | New | `Shred_GenerateNVCFStability` |
+| 12 | Add unified response parser | New | `Shred_ParseImageResponse` |
+| 13 | Rename `CancelGeneration` | Rename | `Wipeout_CancelGeneration` |
+| 14 | Clean up `DebugLog` callers | Cleanup | `BeachLog_Debug` |
+| 15 | Consolidate logging to ≤3 lines/event | Cleanup | — |
+| 16 | Update constructor | Modify | — |
+| 17 | Update command references | Modify | — |
+
+### File: `MainViewModel.cs` — 1 change (+6 lines)
+
+| # | Change | Type |
+|---|---|---|
+| 1 | Add ImageGen refresh in `SelectTab()` | Add |
+
+## Needs Investigation
+
+| Need | Risk | Notes |
+|---|---|---|
+| `ImageGenProtocol` enum | None | Pure data type |
+| `ObservableCollection` swap | None | Interface-compatible with XAML `ItemsSource` |
+| Model refresh via `OpenAIClient` | Low | Follows established `OptionsViewModel` pattern exactly |
+| NVCF response parsing | Medium | Docs don't show response schema — fallback chain handles it |
+| `Pipeline_Generate` routing | Low | Wraps existing logic; new branches are additive |
+| Per-protocol generators | Medium | Body formats per docs; may need adjustment on first test |
+| Logging cleanup | None | Reduces output volume, same API |
+| Surfer renames | None | Internal-only; public `ICommand` wrappers unchanged |
+
+## Adjustments
+
+- `flux.2-klein-4b` listed **once** under OpenAI-compatible (NVCF variant redundant)
+- NVCF models use **hardcoded** `https://ai.api.nvidia.com/v1/genai/...` URLs (ignore user base URL config)
+- No new `AppConfig` properties needed
+- Generate/Cancel `ICommand` wrappers unchanged — only internal method names change
+
+## Final Patch Plan
+
+```
+EDIT ImageGenViewModel.cs:
+  1.  Add ImageGenProtocol enum (before class)
+  2.  Add Protocol to ImageGenModelOption
+  3.  ImageGenModels → ObservableCollection<ImageGenModelOption>
+  4.  Add _refreshBusy field
+  5.  Add DawnPatrol_RefreshModelsAsync()
+  6.  Add SussOut_IsImageGenModel()
+  7.  Add WaxUp_FormatModelName()
+  8.  Pipeline_Generate() → switch on protocol → delegate
+  9.  Add Shred_GenerateOpenAICompatible()
+  10. Add Shred_GenerateNVCFBFL()
+  11. Add Shred_GenerateNVCFStability()
+  12. Add Shred_ParseImageResponse()
+  13. Wipeout_CancelGeneration() rename
+  14. BeachLog_Debug() name + cleanup callers
+  15. Consolidate logging in all generate methods
+  16. Constructor: ObservableCollection init + 7 fallback models + new method names
+  17. Command references: new method names
+
+EDIT MainViewModel.cs:
+  1.  Add ImageGen tab refresh block in SelectTab() after History (+6 lines)
+```
+
+## Stats
 
 | Metric | Value |
-|--------|-------|
-| Files deleted | 16 |
-| Files modified | 25 |
-| Systems modified | 7 |
-| ☕ Coffee estimate | 3 |
-| Net lines | ~−800 |
+|---|---|
+| Lines of code | ~250 added, ~80 modified, ~30 removed |
+| Cups of coffee | 2 ☕☕ |
+| Systems modified | 2 |

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,6 +8,8 @@ using GnarShredder.Models.Console;
 using GnarShredder.Services.Logging;
 using GnarShredder.Models.Core;
 using GnarShredder.Services;
+using GnarShredder.Services.Tools;
+using GnarShredder.Services.Tools.FileTools;
 using GnarShredder.ViewModels;
 
 namespace GnarShredder
@@ -47,6 +50,21 @@ protected override async void OnStartup(StartupEventArgs e)
                         services.AddSingleton<CliService>();
                         services.AddSingleton<BackgroundTaskService>();
                         services.AddSingleton<HistoryService>();
+                        services.AddSingleton<ToolRegistry>(sp =>
+                        {
+                            var config = sp.GetRequiredService<AppConfig>();
+                            var logger = sp.GetRequiredService<ConsoleLogger>();
+                            var tools = new ITool[]
+                            {
+                                new ReadFileTool(config, logger),
+                                new ListDirectoryTool(config, logger),
+                                new GrepSearchTool(config, logger),
+                                new GlobSearchTool(config, logger),
+                                new FindFileTool(config, logger)
+                            };
+                            return new ToolRegistry(tools, logger);
+                        });
+                        services.AddSingleton<DynamicSystemPromptBuilder>();
                         services.AddTransient<MainViewModel>();
                         services.AddTransient<MainWindow>();
                     })
@@ -68,8 +86,15 @@ protected override async void OnStartup(StartupEventArgs e)
                     }
                 });
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                try
+                {
+                    var crashLog = Path.Combine(Environment.CurrentDirectory, "crash.log");
+                    File.AppendAllText(crashLog,
+                        $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] FATAL: {ex.GetType().FullName}: {ex.Message}\n{ex.StackTrace}\n\n");
+                }
+                catch { }
                 Shutdown();
             }
         }

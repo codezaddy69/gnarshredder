@@ -22,10 +22,17 @@ public class AppConfig : INotifyPropertyChanged
     private string _nvidiaModelSort = "Alphabetical";
 
     // Tool settings
-    private bool _toolsEnabled = false;
+    private bool _toolsEnabled = true;
     private string _customSystemPrompt = string.Empty;
     private string _readToolScriptPath = string.Empty;
     private bool _allowOutsideProjectRead = false;
+    private int _searchMaxResults = 100;
+    private long _searchMaxFileSize = 10 * 1024 * 1024; // 10 MB
+    private string _selectedEngine = "NVIDIA";
+    private bool _showFreeModelsOnly = false;
+    private bool _enableGrepSearch = true;
+    private bool _enableGlobSearch = true;
+    private bool _enableFindFile = true;
 
     // Chat customization settings
     private string _chatFontFamily = "Segoe UI";
@@ -87,6 +94,44 @@ public double Temperature
             get => _allowOutsideProjectRead;
             set { if (_allowOutsideProjectRead != value) { _allowOutsideProjectRead = value; OnPropertyChanged(); } }
         }
+        public int SearchMaxResults
+        {
+            get => _searchMaxResults;
+            set { if (_searchMaxResults != value) { _searchMaxResults = Math.Clamp(value, 1, 10000); OnPropertyChanged(); } }
+        }
+        public long SearchMaxFileSize
+        {
+            get => _searchMaxFileSize;
+            set { if (_searchMaxFileSize != value) { _searchMaxFileSize = Math.Clamp(value, 1024, 1024L * 1024 * 1024); OnPropertyChanged(); } }
+        }
+
+        public bool ShowFreeModelsOnly
+        {
+            get => _showFreeModelsOnly;
+            set { if (_showFreeModelsOnly != value) { _showFreeModelsOnly = value; OnPropertyChanged(); } }
+        }
+
+        public bool EnableGrepSearch
+        {
+            get => _enableGrepSearch;
+            set { if (_enableGrepSearch != value) { _enableGrepSearch = value; OnPropertyChanged(); } }
+        }
+        public bool EnableGlobSearch
+        {
+            get => _enableGlobSearch;
+            set { if (_enableGlobSearch != value) { _enableGlobSearch = value; OnPropertyChanged(); } }
+        }
+        public bool EnableFindFile
+        {
+            get => _enableFindFile;
+            set { if (_enableFindFile != value) { _enableFindFile = value; OnPropertyChanged(); } }
+        }
+
+        public string SelectedEngine
+        {
+            get => _selectedEngine;
+            set { if (_selectedEngine != value) { _selectedEngine = value; OnPropertyChanged(); } }
+        }
 
         // New NVIDIA provider configuration
         public string ProviderName
@@ -123,7 +168,28 @@ public string NvidiaModel
             set { _nvidiaModelSort = value; OnPropertyChanged(); }
         }
 
-        private string _nvidiaImageGenModel = "qwen-image";
+        private string _imageGenProvider = "Gemini";
+        public string ImageGenProvider
+        {
+            get => _imageGenProvider;
+            set { if (_imageGenProvider != value) { _imageGenProvider = value; OnPropertyChanged(); } }
+        }
+
+        private string _geminiApiKey = "";
+        public string GeminiApiKey
+        {
+            get => _geminiApiKey;
+            set { if (_geminiApiKey != value) { _geminiApiKey = value; OnPropertyChanged(); } }
+        }
+
+        private string _geminiImageGenModel = "gemini-2.5-flash";
+        public string GeminiImageGenModel
+        {
+            get => _geminiImageGenModel;
+            set { if (_geminiImageGenModel != value) { _geminiImageGenModel = value; OnPropertyChanged(); } }
+        }
+
+        private string _nvidiaImageGenModel = "qwen/qwen-image";
         public string NvidiaImageGenModel
         {
             get => _nvidiaImageGenModel;
@@ -170,6 +236,27 @@ public string NvidiaModel
         {
             get => _imageGenNegativePrompt;
             set { if (_imageGenNegativePrompt != value) { _imageGenNegativePrompt = value; OnPropertyChanged(); } }
+        }
+
+        private bool _imageGenAutoSave = false;
+        public bool ImageGenAutoSave
+        {
+            get => _imageGenAutoSave;
+            set { if (_imageGenAutoSave != value) { _imageGenAutoSave = value; OnPropertyChanged(); } }
+        }
+
+        private string _imageGenOutputPath = "";
+        public string ImageGenOutputPath
+        {
+            get => _imageGenOutputPath;
+            set { if (_imageGenOutputPath != value) { _imageGenOutputPath = value; OnPropertyChanged(); } }
+        }
+
+        private int _imageGenTimeoutSeconds = 120;
+        public int ImageGenTimeoutSeconds
+        {
+            get => _imageGenTimeoutSeconds;
+            set { if (_imageGenTimeoutSeconds != value) { _imageGenTimeoutSeconds = value; OnPropertyChanged(); } }
         }
 
     // Chat customization properties
@@ -272,4 +359,66 @@ public string NvidiaModel
             return new AppConfig();
         }
     }
+
+    /// <summary>Verified free endpoint model IDs for NVIDIA API.</summary>
+    public static readonly System.Collections.Generic.HashSet<string> KnownFreeModelIds = new(System.StringComparer.Ordinal)
+    {
+        "abacusai/dracarys-llama-3.1-70b-instruct",
+        "bytedance/seed-oss-36b-instruct",
+        "deepseek-ai/deepseek-v4-flash",
+        "deepseek-ai/deepseek-v4-pro",
+        "google/gemma-2-2b-it",
+        "google/gemma-3n-e2b-it",
+        "google/gemma-3n-e4b-it",
+        "google/gemma-4-31b-it",
+        "meta/llama-3.1-70b-instruct",
+        "meta/llama-3.1-8b-instruct",
+        "meta/llama-3.2-11b-vision-instruct",
+        "meta/llama-3.2-1b-instruct",
+        "meta/llama-3.2-3b-instruct",
+        "meta/llama-3.2-90b-vision-instruct",
+        "meta/llama-3.3-70b-instruct",
+        "meta/llama-4-maverick-17b-128e-instruct",
+        "meta/llama-guard-4-12b",
+        "microsoft/phi-4-mini-instruct",
+        "microsoft/phi-4-multimodal-instruct",
+        "minimaxai/minimax-m2.7",
+        "mistralai/ministral-14b-instruct-2512",
+        "mistralai/mistral-7b-instruct-v0.3",
+        "mistralai/mistral-large-3-675b-instruct-2512",
+        "mistralai/mistral-medium-3.5-128b",
+        "mistralai/mistral-nemotron",
+        "mistralai/mistral-small-4-119b-2603",
+        "mistralai/mixtral-8x7b-instruct-v0.1",
+        "moonshotai/kimi-k2.6",
+        "nvidia/gliner-pii",
+        "nvidia/ising-calibration-1-35b-a3b",
+        "nvidia/llama-3.1-nemoguard-8b-content-safety",
+        "nvidia/llama-3.1-nemoguard-8b-topic-control",
+        "nvidia/llama-3.1-nemotron-nano-8b-v1",
+        "nvidia/llama-3.1-nemotron-nano-vl-8b-v1",
+        "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+        "nvidia/llama-3.3-nemotron-super-49b-v1",
+        "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+        "nvidia/nemotron-3-content-safety",
+        "nvidia/nemotron-3-nano-30b-a3b",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "nvidia/nemotron-3-super-120b-a12b",
+        "nvidia/nemotron-content-safety-reasoning-4b",
+        "nvidia/nemotron-mini-4b-instruct",
+        "nvidia/nemotron-nano-12b-v2-vl",
+        "nvidia/nvidia-nemotron-nano-9b-v2",
+        "nvidia/riva-translate-4b-instruct-v1.1",
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3.5-122b-a10b",
+        "qwen/qwen3.5-397b-a17b",
+        "qwen/qwen3-coder-480b-a35b-instruct",
+        "qwen/qwen3-next-80b-a3b-instruct",
+        "sarvamai/sarvam-m",
+        "stepfun-ai/step-3.5-flash",
+        "stockmark/stockmark-2-100b-instruct",
+        "upstage/solar-10.7b-instruct",
+        "z-ai/glm-5.1"
+    };
 }

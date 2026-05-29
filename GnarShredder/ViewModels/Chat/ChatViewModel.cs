@@ -13,6 +13,7 @@ using GnarShredder.Models.Core;
 using GnarShredder.Services;
 using GnarShredder.Services.CLI;
 using GnarShredder.Services.Logging;
+using GnarShredder.Services.Tools;
 using GnarShredder.ViewModels.Shared;
 
 namespace GnarShredder.ViewModels.Chat;
@@ -21,6 +22,7 @@ public class ChatViewModel : ViewModelBase, IDisposable
 {
     private readonly CliService _cliService;
     private readonly AppConfig _config;
+    private readonly DynamicSystemPromptBuilder _promptBuilder;
 
     private readonly BackgroundTaskService _backgroundTaskService;
     private readonly HistoryService _historyService;
@@ -89,6 +91,7 @@ public class ChatViewModel : ViewModelBase, IDisposable
     public ChatViewModel(
         CliService cliService,
         AppConfig config,
+        DynamicSystemPromptBuilder promptBuilder,
         BackgroundTaskService backgroundTaskService,
         HistoryService historyService,
         ConsoleLogger consoleLogger)
@@ -97,6 +100,7 @@ public class ChatViewModel : ViewModelBase, IDisposable
         {
             _cliService = cliService ?? throw new ArgumentNullException(nameof(cliService));
             _config = config ?? throw new ArgumentNullException(nameof(config));
+            _promptBuilder = promptBuilder ?? throw new ArgumentNullException(nameof(promptBuilder));
             _backgroundTaskService = backgroundTaskService ?? throw new ArgumentNullException(nameof(backgroundTaskService));
             _historyService = historyService ?? throw new ArgumentNullException(nameof(historyService));
             _consoleLogger = consoleLogger ?? throw new ArgumentNullException(nameof(consoleLogger));
@@ -142,16 +146,14 @@ public class ChatViewModel : ViewModelBase, IDisposable
         {
             // Build conversation history from non-streaming, non-error messages
             var history = ChatMessages
-                .Where(m => !m.IsStreaming && !m.IsError && !string.IsNullOrWhiteSpace(m.Content))
+                .Where(m => !m.IsStreaming && !m.IsError && (!string.IsNullOrWhiteSpace(m.Content) || m.IsToolCall))
                 .ToList();
 
             // Build system prompt for tool calling
             string? systemPrompt = null;
             if (_config.ToolsEnabled)
             {
-                systemPrompt = string.IsNullOrWhiteSpace(_config.CustomSystemPrompt)
-                    ? Services.Tools.SystemPrompts.DefaultSystemPrompt
-                    : _config.CustomSystemPrompt;
+                systemPrompt = _promptBuilder.Build(_config.CustomSystemPrompt);
             }
 
             var response = await _cliService.ExecutePromptAsync(
@@ -239,11 +241,8 @@ public class ChatViewModel : ViewModelBase, IDisposable
         }
         catch (Exception ex)
         {
-
-            var errorMessage = $"Error: {ex.Message}";
-            ChatMessages.Add(new ChatMessage { Role = "System", Content = errorMessage });
-            _consoleLogger.LogError($"Chat error: {ex.Message}", LogSource.Chat, ex.StackTrace);
-            _consoleLogger.LogError($"[ERROR] Error sending message: {ex.Message}", LogSource.Chat, ex.StackTrace);
+            ChatMessages.Add(new ChatMessage { Role = "System", Content = ex.Message, IsError = true });
+            _consoleLogger.LogWarning($"[API] {ex.Message}", LogSource.Chat);
         }
         finally
         {
@@ -300,10 +299,6 @@ public class ChatViewModel : ViewModelBase, IDisposable
         {
             ProcessEvent(streamEvent);
         }
-        else if (streamEvent.StartsWith("⚙️ Tool:"))
-        {
-            ProcessToolCall(streamEvent);
-        }
         else if (streamEvent.Contains("Error:") || streamEvent.Contains("[Error"))
         {
             ProcessError(streamEvent);
@@ -312,42 +307,6 @@ public class ChatViewModel : ViewModelBase, IDisposable
         {
             ProcessRegularMessage(streamEvent);
         }
-    }
-
-    private void ProcessToolCall(string streamEvent)
-    {
-        // Expected format: "⚙️ Tool: {name}|{arguments}|{id}"
-        var parts = streamEvent.Split('|', 3);
-        if (parts.Length < 2)
-        {
-            _consoleLogger.LogWarning($"Malformed tool call: {streamEvent}", LogSource.Chat);
-            return;
-        }
-
-        var toolName = parts[0].Replace("⚙️ Tool: ", "").Trim();
-        var arguments = parts[1].Trim();
-        var toolCallId = parts.Length > 2 ? parts[2].Trim() : Guid.NewGuid().ToString();
-
-        // Validate JSON arguments
-        if (!IsValidJson(arguments))
-        {
-            _consoleLogger.LogWarning($"Invalid tool arguments JSON: {arguments}", LogSource.Chat);
-            arguments = "{}";
-        }
-
-        // Always create separate tool call messages
-        var toolMessage = new ChatMessage
-        {
-            Role = "System",
-            Content = $"⚙️ Tool: {toolName} | Params: {arguments} | ID: {toolCallId}",
-            IsToolCall = true,
-            ToolName = toolName,
-            ToolArguments = arguments,
-            ToolCallId = toolCallId
-        };
-        ChatMessages.Add(toolMessage);
-
-        RegisterToolCall(toolCallId, ChatMessages.Last());
     }
 
     private void ProcessError(string streamEvent)
@@ -422,7 +381,7 @@ public class ChatViewModel : ViewModelBase, IDisposable
                     var toolId = toolParts[2];
                     var eventMessage = new ChatMessage
                     {
-                        Role = "System",
+                        Role = "Assistant",
                         Content = $"⚙️ Tool: {toolName} | Params: {toolArgs} | ID: {toolId}",
                         IsToolCall = true,
                         ToolName = toolName,
@@ -430,12 +389,32 @@ public class ChatViewModel : ViewModelBase, IDisposable
                         ToolCallId = toolId
                     };
                     ChatMessages.Add(eventMessage);
+                    RegisterToolCall(toolId, eventMessage);
                 }
                 break;
 
             case "tool_result":
-                // Suppress tool completion messages completely
-                _consoleLogger.LogInfo($"[EVENT] Tool completed: {eventData}", LogSource.Chat);
+                var resultParts = eventData.Split('|', 3);
+                if (resultParts.Length >= 3)
+                {
+                    var toolId = resultParts[1];
+                    var toolResult = resultParts[2];
+                    if (_pendingToolCalls.TryGetValue(toolId, out var pendingMsg))
+                    {
+                        pendingMsg.ToolResult = toolResult;
+                        pendingMsg.ToolCompletedAt = DateTime.UtcNow;
+                        _pendingToolCalls.Remove(toolId);
+                        _consoleLogger.LogInfo($"[EVENT] Tool result stored for '{resultParts[0]}' ({toolId})", LogSource.Chat);
+                    }
+                    var resultMessage = new ChatMessage
+                    {
+                        Role = "Tool",
+                        Content = $"Tool result: {toolResult}",
+                        ToolCallId = toolId,
+                        ToolResult = toolResult
+                    };
+                    ChatMessages.Add(resultMessage);
+                }
                 break;
 
             case "error":
@@ -512,20 +491,6 @@ public class ChatViewModel : ViewModelBase, IDisposable
         }
 
         _consoleLogger.LogInfo($"[EVENT] Processed event: {eventType}", LogSource.Chat);
-    }
-
-    private static bool IsValidJson(string json)
-    {
-        if (string.IsNullOrWhiteSpace(json)) return false;
-        try
-        {
-            JsonDocument.Parse(json);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
     }
 
     private void SaveCurrentSession()

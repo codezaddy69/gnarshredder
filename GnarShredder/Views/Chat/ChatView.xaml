@@ -1,10 +1,11 @@
- <UserControl x:Class="GnarShredder.Views.Chat.ChatView"
-              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
-              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
-              mc:Ignorable="d" 
-              d:DesignHeight="450" d:DesignWidth="800">
+<UserControl x:Class="GnarShredder.Views.Chat.ChatView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:shared="clr-namespace:GnarShredder.Views.Shared"
+             mc:Ignorable="d" 
+             d:DesignHeight="450" d:DesignWidth="800">
 
     <Grid>
         <Grid.RowDefinitions>
@@ -177,6 +178,29 @@
                                                      Margin="0,8,0,0" />
                                       </Expander>
 
+                                    <!-- Tool call result box -->
+                                    <Border Visibility="{Binding IsToolCall, Converter={StaticResource BoolToVisibilityConverter}}"
+                                            Background="{StaticResource SecondaryBrush}"
+                                            CornerRadius="8"
+                                            Padding="12"
+                                            Margin="0,4">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding ToolName, StringFormat='🔧 {0}'}"
+                                                       FontWeight="Bold" FontSize="13"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                            <TextBlock Text="{Binding ToolArguments}"
+                                                       FontSize="11"
+                                                       Foreground="{StaticResource TextDimBrush}"
+                                                       FontFamily="Consolas"
+                                                       Margin="0,2,0,0" />
+                                            <shared:CodeBox Content="{Binding ToolResult}"
+                                                             FilePath="{Binding ToolFilePath}"
+                                                             MaxLines="10"
+                                                             Margin="0,8,0,0"
+                                                             Visibility="{Binding ToolResult, Converter={StaticResource StringToVisibilityConverter}}" />
+                                        </StackPanel>
+                                    </Border>
+
                                     <!-- Streaming cursor as separate element -->
                                     <TextBlock Text="▊"
                                                Foreground="White"
@@ -219,6 +243,11 @@
                                  <DataTrigger Binding="{Binding IsThinking}" Value="True">
                                      <Setter TargetName="MessageTextBox" Property="Visibility" Value="Collapsed" />
                                      <Setter TargetName="ThinkingExpander" Property="Visibility" Value="Visible" />
+                                 </DataTrigger>
+                                 <DataTrigger Binding="{Binding IsToolCall}" Value="True">
+                                     <Setter TargetName="MessageTextBox" Property="Visibility" Value="Collapsed" />
+                                     <Setter TargetName="SystemExpander" Property="Visibility" Value="Collapsed" />
+                                     <Setter TargetName="ThinkingExpander" Property="Visibility" Value="Collapsed" />
                                  </DataTrigger>
                              </DataTemplate.Triggers>
                          </DataTemplate>

@@ -14,6 +14,7 @@ using GnarShredder.Services;
 using GnarShredder.ViewModels.Chat;
 using GnarShredder.ViewModels.Console;
 using GnarShredder.ViewModels.ImageGen;
+using GnarShredder.Services.Tools;
 using GnarShredder.ViewModels.Shared;
 
 namespace GnarShredder.ViewModels;
@@ -66,7 +67,62 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public string ActiveEngineDisplay => $"NVIDIA: {_config.NvidiaModel}";
+    public string ActiveEngineDisplay =>
+        _selectedTab == "ImageGen"
+            ? ImageGenViewModel?.SelectedModelOption?.DisplayName ?? _config.NvidiaImageGenModel
+            : $"{_config.SelectedEngine}: {_config.NvidiaModel}";
+
+    public ObservableCollection<string> HeaderModels { get; } = new();
+
+    public string HeaderSelectedModel
+    {
+        get
+        {
+            if (_selectedTab == "ImageGen")
+                return ImageGenViewModel?.SelectedModelOption?.DisplayName ?? "";
+            return _config.NvidiaModel;
+        }
+        set
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            if (_selectedTab == "ImageGen" && ImageGenViewModel != null)
+            {
+                var match = ImageGenViewModel.ImageGenModels.FirstOrDefault(m => m.DisplayName == value || m.ModelId == value);
+                if (match != null)
+                    ImageGenViewModel.SelectedModelOption = match;
+            }
+            else
+            {
+                _config.NvidiaModel = value;
+            }
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ActiveEngineDisplay));
+        }
+    }
+
+    private void SyncHeaderModels()
+    {
+        HeaderModels.Clear();
+        if (_selectedTab == "ImageGen" && ImageGenViewModel != null)
+        {
+            foreach (var m in ImageGenViewModel.ImageGenModels)
+                HeaderModels.Add(m.DisplayName);
+        }
+        else
+        {
+            if (OptionsViewModel != null)
+            {
+                foreach (var m in OptionsViewModel.AvailableModels)
+                    HeaderModels.Add(m);
+            }
+            // Always ensure the current model is in the list so ComboBox doesn't go blank
+            if (!string.IsNullOrEmpty(_config.NvidiaModel) && !HeaderModels.Contains(_config.NvidiaModel))
+            {
+                HeaderModels.Insert(0, _config.NvidiaModel);
+            }
+        }
+        OnPropertyChanged(nameof(HeaderSelectedModel));
+    }
 
     public string ActiveSessionDisplay =>
         !string.IsNullOrWhiteSpace(_config.SessionId) ? $"Session: {_config.SessionId}" : "Session: None";
@@ -140,7 +196,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand ClearChatCommand { get; }
     public ICommand CompactChatCommand { get; }
 
-    public MainViewModel(AppConfig config, ICliProvider cliProvider, ConsoleLogger logger, BackgroundTaskService backgroundTaskService, HistoryService historyService)
+    public MainViewModel(AppConfig config, ICliProvider cliProvider, ConsoleLogger logger, BackgroundTaskService backgroundTaskService, HistoryService historyService, DynamicSystemPromptBuilder promptBuilder, ToolRegistry toolRegistry)
         {
             try
             {
@@ -167,8 +223,22 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 ProjectViewModel = new ProjectViewModel(_config);
                 _logger.LogInfo("MainViewModel: ProjectViewModel created", LogSource.System);
 
-                OptionsViewModel = new OptionsViewModel(_config, _logger);
+                OptionsViewModel = new OptionsViewModel(_config, _logger, promptBuilder);
                 _logger.LogInfo("MainViewModel: OptionsViewModel created", LogSource.System);
+
+                // Trigger initial model load for the header model selector
+                _ = System.Threading.Tasks.Task.Run(async () =>
+                {
+                    try
+                    {
+                        await OptionsViewModel.RefreshModelsAsync();
+                        _ = System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => SyncHeaderModels());
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError($"Initial model load failed: {ex.Message}", LogSource.System);
+                    }
+                });
 
                 HistoryViewModel = new HistoryViewModel(this, _historyService);
                 _logger.LogInfo("MainViewModel: HistoryViewModel created", LogSource.System);
@@ -183,10 +253,13 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 ImageGenViewModel = new ImageGenViewModel(_config, _logger);
                 _logger.LogInfo("MainViewModel: ImageGenViewModel created", LogSource.System);
 
-                ToolsViewModel = new ToolsViewModel(_config);
+                OptionsViewModel.ImageGenViewModel = ImageGenViewModel;
+                _logger.LogInfo("MainViewModel: OptionsViewModel.ImageGenViewModel wired", LogSource.System);
+
+                ToolsViewModel = new ToolsViewModel(_config, _logger, toolRegistry);
                 _logger.LogInfo("MainViewModel: ToolsViewModel created", LogSource.System);
 
-                ChatViewModel = new ChatViewModel(_cliService, _config, _backgroundTaskService, _historyService, _logger);
+                ChatViewModel = new ChatViewModel(_cliService, _config, promptBuilder, _backgroundTaskService, _historyService, _logger);
                 _logger.LogInfo("MainViewModel: ChatViewModel created", LogSource.System);
 
                 // Commands
@@ -213,10 +286,13 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 {
                     if (e.PropertyName == nameof(AppConfig.SessionId))
                         OnPropertyChanged(nameof(ActiveSessionDisplay));
+                    if (e.PropertyName == nameof(AppConfig.NvidiaModel))
+                    {
+                        OnPropertyChanged(nameof(ActiveEngineDisplay));
+                        OnPropertyChanged(nameof(HeaderSelectedModel));
+                    }
                     if (e.PropertyName == nameof(AppConfig.ProjectDirectory))
                         _shellManager.SetWorkingDirectory(_config.ProjectDirectory);
-                    if (e.PropertyName == nameof(AppConfig.NvidiaModel))
-                        OnPropertyChanged(nameof(ActiveEngineDisplay));
                     // Auto-persist on every change
                     _config.Save();
                 };
@@ -243,6 +319,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         SelectedTab = tab ?? "Chat";
         RefreshTabHeader();
+        SyncHeaderModels();
 
         // Refresh models when Options tab is opened
         if (tab == "Options" && OptionsViewModel != null)
@@ -254,6 +331,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 try
                 {
                     await OptionsViewModel.RefreshModelsAsync();
+                    _ = System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => SyncHeaderModels());
                 }
                 catch (Exception ex)
                 {
@@ -267,6 +345,24 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             _logger.LogInfo("History tab opened, reloading from disk", LogSource.System);
             HistoryViewModel.LoadHistory();
+        }
+
+        // Refresh image generation models when ImageGen tab is opened
+        if (tab == "ImageGen" && ImageGenViewModel != null)
+        {
+            _logger.LogInfo("ImageGen tab opened, refreshing models", LogSource.System);
+            _ = System.Threading.Tasks.Task.Run(async () =>
+            {
+                try
+                {
+                    await ImageGenViewModel.DawnPatrol_RefreshModelsAsync();
+                    _ = System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => SyncHeaderModels());
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError($"Failed to refresh image generation models: {ex.Message}", LogSource.System);
+                }
+            });
         }
     }
 

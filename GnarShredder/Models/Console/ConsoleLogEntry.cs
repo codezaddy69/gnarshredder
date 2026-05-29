@@ -20,6 +20,7 @@ public enum LogSource
     Project,
     System,
     AI,
+    Tools,
     Other,
     ImageGen
 }

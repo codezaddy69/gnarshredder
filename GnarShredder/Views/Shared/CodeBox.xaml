@@ -1,0 +1,41 @@
+<UserControl x:Class="GnarShredder.Views.Shared.CodeBox"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="200" d:DesignWidth="400"
+             x:Name="CodeBoxRoot">
+    <Border Background="{StaticResource PrimaryBrush}"
+            CornerRadius="6"
+            BorderBrush="{StaticResource TextDimBrush}"
+            BorderThickness="1"
+            Padding="0">
+        <StackPanel>
+            <Border Background="{StaticResource SecondaryBrush}"
+                    Padding="10,6"
+                    CornerRadius="6,6,0,0">
+                <TextBlock Text="{Binding FilePath, ElementName=CodeBoxRoot, FallbackValue='file.txt'}"
+                           FontFamily="Consolas"
+                           FontSize="12"
+                           Foreground="{StaticResource AccentBrush}"
+                           FontWeight="SemiBold" />
+            </Border>
+            <ScrollViewer MaxHeight="360"
+                          VerticalScrollBarVisibility="Auto">
+                <TextBox Text="{Binding Content, ElementName=CodeBoxRoot}"
+                         FontFamily="Consolas"
+                         FontSize="12"
+                         Foreground="{StaticResource TextBrush}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Padding="10,6"
+                         IsReadOnly="True"
+                         TextWrapping="NoWrap"
+                         MaxLines="{Binding MaxLines, ElementName=CodeBoxRoot}"
+                         CaretBrush="Transparent"
+                         Focusable="False" />
+            </ScrollViewer>
+        </StackPanel>
+    </Border>
+</UserControl>

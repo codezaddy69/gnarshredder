@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -10,6 +8,7 @@ using System.Threading.Tasks;
 using GnarShredder.Models.Console;
 using GnarShredder.Models.Core;
 using GnarShredder.Services.Logging;
+using GnarShredder.Services.Tools;
 using System.ComponentModel;
 
 using OpenAI;
@@ -25,11 +24,13 @@ public class NvidiaProvider : ICliProvider, IDisposable
     private OpenAI.Chat.ChatClient? _chatClient;
     private readonly ConsoleLogger _logger;
     private readonly AppConfig _config;
+    private readonly ToolRegistry _toolRegistry;
 
-    public NvidiaProvider(ConsoleLogger logger, AppConfig config)
+    public NvidiaProvider(ConsoleLogger logger, AppConfig config, ToolRegistry toolRegistry)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _config = config ?? throw new ArgumentNullException(nameof(config));
+        _toolRegistry = toolRegistry ?? throw new ArgumentNullException(nameof(toolRegistry));
         _config.PropertyChanged += Config_PropertyChanged;
         InitializeClient(_config.NvidiaApiKey, _config.NvidiaBaseUrl, _config.NvidiaModel);
     }
@@ -125,10 +126,15 @@ public class NvidiaProvider : ICliProvider, IDisposable
 
             _logger?.LogInfo($"[API] Response received ({sb.Length} characters)", LogSource.AI);
         }
-        catch (Exception ex) when (ex is not InvalidOperationException)
+        catch (InvalidOperationException)
         {
-            _logger?.LogError($"OpenAI error: {ex.Message}", LogSource.AI, ex.StackTrace);
-            throw new InvalidOperationException($"OpenAI request failed: {ex.Message}", ex);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            var userMsg = NormalizeApiError(ex, _config.NvidiaModel);
+            _logger?.LogWarning($"[API] {userMsg}", LogSource.AI);
+            throw new InvalidOperationException(userMsg, ex);
         }
         finally
         {
@@ -180,11 +186,15 @@ public class NvidiaProvider : ICliProvider, IDisposable
                     case "Assistant":
                         messages.Add(new AssistantChatMessage(msg.Content));
                         break;
+                    case "Tool":
+                        if (!string.IsNullOrWhiteSpace(msg.ToolResult))
+                            messages.Add(new ToolChatMessage(msg.ToolCallId!, msg.ToolResult!));
+                        break;
                 }
             }
         }
 
-        messages.Add(new UserChatMessage(prompt));
+        // prompt already in history as last user message
         return messages;
     }
 
@@ -197,41 +207,13 @@ public class NvidiaProvider : ICliProvider, IDisposable
 
         if (_config.ToolsEnabled)
         {
-            options.Tools.Add(ChatTool.CreateFunctionTool(
-                functionName: "read_file",
-                functionDescription: "Read a file from disk and return its contents. Use this when you need to examine code, configuration files, or any text file the user asks about.",
-                functionParameters: BinaryData.FromObjectAsJson(new
-                {
-                    type = "object",
-                    properties = new
-                    {
-                        path = new
-                        {
-                            type = "string",
-                            description = "Path to the file. Use a relative path from the project directory or an absolute path."
-                        }
-                    },
-                    required = new[] { "path" }
-                })
-            ));
-
-            options.Tools.Add(ChatTool.CreateFunctionTool(
-                functionName: "list_directory",
-                functionDescription: "List files and folders in a directory. Returns name, type (file/dir), size in bytes, and last modified date for each entry. Use this when the user asks what's in a folder or wants to browse the project structure.",
-                functionParameters: BinaryData.FromObjectAsJson(new
-                {
-                    type = "object",
-                    properties = new
-                    {
-                        path = new
-                        {
-                            type = "string",
-                            description = "Path to the directory. Use a relative path from the project directory or an absolute path."
-                        }
-                    },
-                    required = new[] { "path" }
-                })
-            ));
+            var tools = _toolRegistry.GetOpenAITools(_config);
+            foreach (var tool in tools)
+            {
+                options.Tools.Add(tool);
+            }
+            _logger?.LogInfo($"[TOOL] {tools.Count} tools registered from registry.", LogSource.AI);
+            options.ToolChoice = ChatToolChoice.CreateAutoChoice();
         }
 
         return options;
@@ -252,46 +234,61 @@ public class NvidiaProvider : ICliProvider, IDisposable
             return pendingToolCalls;
         }
 
-        await foreach (var update in _chatClient.CompleteChatStreamingAsync(messages, options, ct))
+        try
         {
-            if (update.ContentUpdate != null)
+            await foreach (var update in _chatClient.CompleteChatStreamingAsync(messages, options, ct))
             {
-                for (int i = 0; i < update.ContentUpdate.Count; i++)
+                if (update.ContentUpdate != null)
                 {
-                    var part = update.ContentUpdate[i];
-                    if (!string.IsNullOrEmpty(part?.Text))
+                    for (int i = 0; i < update.ContentUpdate.Count; i++)
                     {
-                        sb.Append(part.Text);
-                        onStreamEvent?.Invoke(part.Text);
-                    }
-                }
-            }
-
-            if (update.ToolCallUpdates != null)
-            {
-                foreach (var toolUpdate in update.ToolCallUpdates)
-                {
-                    var index = toolUpdate.Index;
-                    if (!pendingToolCalls.ContainsKey(index))
-                    {
-                        pendingToolCalls[index] = new PendingToolCall
+                        var part = update.ContentUpdate[i];
+                        if (!string.IsNullOrEmpty(part?.Text))
                         {
-                            ToolCallId = toolUpdate.ToolCallId ?? Guid.NewGuid().ToString(),
-                            Name = toolUpdate.FunctionName ?? "read_file",
-                            ArgumentsBuilder = new StringBuilder()
-                        };
-                    }
-                    if (toolUpdate.FunctionArgumentsUpdate != null)
-                    {
-                        pendingToolCalls[index].ArgumentsBuilder.Append(toolUpdate.FunctionArgumentsUpdate.ToString());
+                            sb.Append(part.Text);
+                            onStreamEvent?.Invoke(part.Text);
+                        }
                     }
                 }
-            }
 
-            // If the finish reason is ToolCalls, break out after this update is fully processed
-            if (update.FinishReason == ChatFinishReason.ToolCalls)
+                if (update.ToolCallUpdates != null)
+                {
+                    foreach (var toolUpdate in update.ToolCallUpdates)
+                    {
+                        var index = toolUpdate.Index;
+                        if (!pendingToolCalls.ContainsKey(index))
+                        {
+                            pendingToolCalls[index] = new PendingToolCall
+                            {
+                                ToolCallId = toolUpdate.ToolCallId ?? Guid.NewGuid().ToString(),
+                                Name = toolUpdate.FunctionName ?? "read_file",
+                                ArgumentsBuilder = new StringBuilder()
+                            };
+                        }
+                        if (toolUpdate.FunctionArgumentsUpdate != null)
+                        {
+                            pendingToolCalls[index].ArgumentsBuilder.Append(toolUpdate.FunctionArgumentsUpdate.ToString());
+                        }
+                    }
+                }
+
+                if (update.FinishReason == ChatFinishReason.ToolCalls)
+                {
+                    break;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning($"[API] Streaming error: {NormalizeApiError(ex, _config.NvidiaModel)}", LogSource.AI);
+            throw;
+        }
+
+        if (pendingToolCalls.Count > 0 && onStreamEvent != null)
+        {
+            foreach (var tc in pendingToolCalls.Values)
             {
-                break;
+                onStreamEvent($"EVENT:tool_use|{tc.Name}|{tc.ArgumentsBuilder}|{tc.ToolCallId}");
             }
         }
 
@@ -305,8 +302,17 @@ public class NvidiaProvider : ICliProvider, IDisposable
         Dictionary<int, PendingToolCall> toolCalls,
         string? workingDirectory,
         Action<string>? onStreamEvent,
-        CancellationToken ct)
+        CancellationToken ct,
+        int depth = 0)
     {
+        const int maxDepth = 10;
+        if (depth > maxDepth)
+        {
+            var errMsg = $"Max tool call recursion depth ({maxDepth}) exceeded.";
+            _logger?.LogError($"[TOOL] {errMsg}", LogSource.AI);
+            throw new InvalidOperationException(errMsg);
+        }
+
         // Build assistant message with tool calls
         var chatToolCalls = new List<ChatToolCall>();
         foreach (var tc in toolCalls.Values)
@@ -318,28 +324,48 @@ public class NvidiaProvider : ICliProvider, IDisposable
         }
         messages.Add(new AssistantChatMessage(chatToolCalls));
 
-        // Execute each tool call
+        // Execute each tool call via ToolRegistry
         foreach (var tc in toolCalls.Values)
         {
-            var path = ExtractPathFromArgs(tc.ArgumentsBuilder.ToString());
             string result;
+            var tool = _toolRegistry.GetTool(tc.Name);
 
-            if (string.IsNullOrEmpty(path))
+            if (tool != null)
             {
-                result = $"Error: No path provided to {tc.Name} tool.";
+                try
+                {
+                    using var doc = JsonDocument.Parse(tc.ArgumentsBuilder.ToString());
+                    var sid = Guid.TryParse(_config.SessionId, out var parsed) ? parsed : Guid.NewGuid();
+                    var toolContext = new ToolContext(
+                        SessionId: sid,
+                        WorkingDirectory: workingDirectory ?? string.Empty,
+                        Config: _config,
+                        CancellationToken: ct,
+                        OnStreamEvent: null
+                    );
+                    var toolResult = await tool.ExecuteAsync(doc.RootElement, toolContext, ct);
+                    result = toolResult.Content;
+                }
+                catch (JsonException ex)
+                {
+                    result = $"Error: Invalid arguments for tool '{tc.Name}': {ex.Message}";
+                    _logger?.LogError($"[TOOL] Argument parse error for '{tc.Name}': {ex.Message}", LogSource.AI);
+                }
+                catch (Exception ex)
+                {
+                    result = $"Error executing tool '{tc.Name}': {ex.Message}";
+                    _logger?.LogError($"[TOOL] Execution error for '{tc.Name}': {ex.Message}", LogSource.AI);
+                }
             }
-            else switch (tc.Name)
+            else
             {
-                case "list_directory":
-                    result = ListDirectoryWithSecurity(path, workingDirectory);
-                    break;
-                case "read_file":
-                default:
-                    result = ReadFileWithSecurity(path, workingDirectory);
-                    break;
+                var available = string.Join(", ", _toolRegistry.GetAllTools().Select(t => t.Name));
+                result = $"Error: Unknown tool '{tc.Name}'. Available tools: {available}";
+                _logger?.LogWarning($"[TOOL] Unknown tool requested: '{tc.Name}'", LogSource.AI);
             }
 
             messages.Add(new ToolChatMessage(tc.ToolCallId, result));
+            onStreamEvent?.Invoke($"EVENT:tool_result|{tc.Name}|{tc.ToolCallId}|{result}");
         }
 
         // Make second streaming request with tool results
@@ -352,236 +378,71 @@ public class NvidiaProvider : ICliProvider, IDisposable
             return;
         }
 
-        await foreach (var update in _chatClient.CompleteChatStreamingAsync(messages, options, ct))
+        try
         {
-            if (update.ContentUpdate != null)
+            await foreach (var update in _chatClient.CompleteChatStreamingAsync(messages, options, ct))
             {
-                for (int i = 0; i < update.ContentUpdate.Count; i++)
+                if (update.ContentUpdate != null)
                 {
-                    var part = update.ContentUpdate[i];
-                    if (!string.IsNullOrEmpty(part?.Text))
+                    for (int i = 0; i < update.ContentUpdate.Count; i++)
                     {
-                        sb.Append(part.Text);
-                        onStreamEvent?.Invoke(part.Text);
+                        var part = update.ContentUpdate[i];
+                        if (!string.IsNullOrEmpty(part?.Text))
+                        {
+                            sb.Append(part.Text);
+                            onStreamEvent?.Invoke(part.Text);
+                        }
                     }
                 }
-            }
 
-            // Handle nested tool calls (rare but possible)
-            if (update.FinishReason == ChatFinishReason.ToolCalls)
-            {
-                _logger?.LogInfo("[API] Nested tool calls detected, recursing", LogSource.AI);
-                var nestedCalls = new Dictionary<int, PendingToolCall>();
-                foreach (var toolUpdate in update.ToolCallUpdates ?? Enumerable.Empty<StreamingChatToolCallUpdate>())
+                if (update.FinishReason == ChatFinishReason.ToolCalls)
                 {
-                    var idx = toolUpdate.Index;
-                    nestedCalls[idx] = new PendingToolCall
+                    _logger?.LogInfo("[API] Nested tool calls detected, recursing", LogSource.AI);
+                    var nestedCalls = new Dictionary<int, PendingToolCall>();
+                    foreach (var toolUpdate in update.ToolCallUpdates ?? Enumerable.Empty<StreamingChatToolCallUpdate>())
                     {
-                        ToolCallId = toolUpdate.ToolCallId ?? Guid.NewGuid().ToString(),
-                        Name = toolUpdate.FunctionName ?? "read_file",
-                        ArgumentsBuilder = new StringBuilder(toolUpdate.FunctionArgumentsUpdate?.ToString() ?? "")
-                    };
-                }
-                if (nestedCalls.Count > 0)
-                {
-                    await HandleToolCallsAsync(messages, options, sb, nestedCalls, workingDirectory, onStreamEvent, ct);
-                }
-                break;
-            }
-        }
-    }
-
-    private static string? ExtractPathFromArgs(string argsJson)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(argsJson);
-            return doc.RootElement.TryGetProperty("path", out var pathProp) ? pathProp.GetString() : null;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private string ReadFileWithSecurity(string path, string? workingDirectory)
-    {
-        try
-        {
-            string resolvedPath;
-
-            if (Path.IsPathRooted(path))
-            {
-                resolvedPath = Path.GetFullPath(path);
-            }
-            else if (!string.IsNullOrEmpty(workingDirectory))
-            {
-                resolvedPath = Path.GetFullPath(Path.Combine(workingDirectory, path));
-            }
-            else
-            {
-                resolvedPath = Path.GetFullPath(path);
-            }
-
-            // Security check: prevent directory traversal outside project directory
-            if (!_config.AllowOutsideProjectRead && !string.IsNullOrEmpty(_config.ProjectDirectory))
-            {
-                var projectDir = Path.GetFullPath(_config.ProjectDirectory);
-                if (!resolvedPath.StartsWith(projectDir, StringComparison.OrdinalIgnoreCase))
-                {
-                    _logger?.LogWarning($"[SECURITY] Blocked read of file outside project directory: {resolvedPath}", LogSource.AI);
-                    return $"Error: Access denied. File '{path}' is outside the project directory and reading outside the project is disabled.";
+                        var idx = toolUpdate.Index;
+                        nestedCalls[idx] = new PendingToolCall
+                        {
+                            ToolCallId = toolUpdate.ToolCallId ?? Guid.NewGuid().ToString(),
+                            Name = toolUpdate.FunctionName ?? "read_file",
+                            ArgumentsBuilder = new StringBuilder(toolUpdate.FunctionArgumentsUpdate?.ToString() ?? "")
+                        };
+                    }
+                    if (nestedCalls.Count > 0)
+                    {
+                        await HandleToolCallsAsync(messages, options, sb, nestedCalls, workingDirectory, onStreamEvent, ct, depth + 1);
+                    }
+                    break;
                 }
             }
-
-            // Check for path traversal patterns
-            if (resolvedPath.Contains(".." + Path.DirectorySeparatorChar) || resolvedPath.Contains(".." + Path.AltDirectorySeparatorChar))
-            {
-                return "Error: Path traversal detected ('..'). Access denied.";
-            }
-
-            if (!File.Exists(resolvedPath))
-            {
-                return $"Error: File not found: {resolvedPath}";
-            }
-
-            // External script override
-            if (!string.IsNullOrWhiteSpace(_config.ReadToolScriptPath))
-            {
-                return ReadFileViaExternalScript(_config.ReadToolScriptPath, resolvedPath);
-            }
-
-            var content = File.ReadAllText(resolvedPath);
-            _logger?.LogInfo($"[API] Read file: {resolvedPath} ({content.Length} chars)", LogSource.AI);
-            return content;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return $"Error: Access denied to file: {path}";
-        }
-        catch (IOException ex)
-        {
-            return $"Error reading file: {ex.Message}";
-        }
-    }
-
-    private string ListDirectoryWithSecurity(string path, string? workingDirectory)
-    {
-        try
-        {
-            string resolvedPath;
-
-            if (Path.IsPathRooted(path))
-            {
-                resolvedPath = Path.GetFullPath(path);
-            }
-            else if (!string.IsNullOrEmpty(workingDirectory))
-            {
-                resolvedPath = Path.GetFullPath(Path.Combine(workingDirectory, path));
-            }
-            else
-            {
-                resolvedPath = Path.GetFullPath(path);
-            }
-
-            // Security check: prevent directory traversal outside project directory
-            if (!_config.AllowOutsideProjectRead && !string.IsNullOrEmpty(_config.ProjectDirectory))
-            {
-                var projectDir = Path.GetFullPath(_config.ProjectDirectory);
-                if (!resolvedPath.StartsWith(projectDir, StringComparison.OrdinalIgnoreCase))
-                {
-                    _logger?.LogWarning($"[SECURITY] Blocked directory listing outside project directory: {resolvedPath}", LogSource.AI);
-                    return $"Error: Access denied. Path '{path}' is outside the project directory.";
-                }
-            }
-
-            // Check for path traversal patterns
-            if (resolvedPath.Contains(".." + Path.DirectorySeparatorChar) || resolvedPath.Contains(".." + Path.AltDirectorySeparatorChar))
-            {
-                return "Error: Path traversal detected ('..'). Access denied.";
-            }
-
-            if (!Directory.Exists(resolvedPath))
-            {
-                return $"Error: Directory not found: {resolvedPath}";
-            }
-
-            var entries = new List<object>();
-
-            foreach (var dir in Directory.GetDirectories(resolvedPath))
-            {
-                var dirInfo = new DirectoryInfo(dir);
-                entries.Add(new
-                {
-                    name = dirInfo.Name,
-                    type = "directory",
-                    size = (long)0,
-                    lastModified = dirInfo.LastWriteTimeUtc.ToString("O")
-                });
-            }
-
-            foreach (var file in Directory.GetFiles(resolvedPath))
-            {
-                var fileInfo = new FileInfo(file);
-                entries.Add(new
-                {
-                    name = fileInfo.Name,
-                    type = "file",
-                    size = fileInfo.Length,
-                    lastModified = fileInfo.LastWriteTimeUtc.ToString("O")
-                });
-            }
-
-            var json = JsonSerializer.Serialize(entries, new JsonSerializerOptions { WriteIndented = true });
-            _logger?.LogInfo($"[API] Listed directory: {resolvedPath} ({entries.Count} entries)", LogSource.AI);
-            return json;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return $"Error: Access denied to directory: {path}";
-        }
-        catch (IOException ex)
-        {
-            return $"Error listing directory: {ex.Message}";
-        }
-    }
-
-    private static string ReadFileViaExternalScript(string scriptPath, string filePath)
-    {
-        try
-        {
-            using var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = scriptPath,
-                    Arguments = $"\"{filePath}\"",
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
-            };
-            process.Start();
-            var output = process.StandardOutput.ReadToEnd();
-            var error = process.StandardError.ReadToEnd();
-            process.WaitForExit(10000);
-
-            if (!string.IsNullOrEmpty(error))
-            {
-                return $"Error from external script: {error}";
-            }
-            return output;
         }
         catch (Exception ex)
         {
-            return $"Error executing external script '{scriptPath}': {ex.Message}";
+            _logger?.LogWarning($"[API] Follow-up streaming error: {NormalizeApiError(ex, _config.NvidiaModel)}", LogSource.AI);
+            throw;
         }
     }
 
     public void Dispose()
     {
         _config.PropertyChanged -= Config_PropertyChanged;
+    }
+
+    private static string NormalizeApiError(Exception ex, string modelId)
+    {
+        var msg = ex.Message;
+        if (msg.Contains("404"))
+            return $"Model '{modelId}' not found at endpoint. Check the model name and your API URL.";
+        if (msg.Contains("401") || msg.Contains("Unauthorized"))
+            return "API request unauthorized. Check your API key.";
+        if (msg.Contains("429") || msg.Contains("Rate limit"))
+            return "Rate limited. Wait a moment and try again.";
+        if (msg.Contains("400") || msg.Contains("Bad Request"))
+            return $"Request rejected for model '{modelId}'. The model may not support this endpoint.";
+        if (msg.Contains("timeout", StringComparison.OrdinalIgnoreCase) || msg.Contains("timed out", StringComparison.OrdinalIgnoreCase))
+            return "Request timed out. The model may be overloaded or unavailable.";
+        return $"Request failed: {msg}";
     }
 
     private class PendingToolCall

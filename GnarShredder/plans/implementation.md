@@ -1,343 +1,535 @@
-# Implementation Plan — A+B+C Stability Fixes
+# 🛠️ Tool System Completion & CodeBox Feature
 
-Dog‑fooding our own app with `dir` and `cls`? Nice. Now let's make it not crash when you type in a password box. 🍝 → 🏗️
+## Plan Summary
 
----
-
-## 🌳 Viz Tree — Systems & Data Flow
-
-```
-🔐 User types API key
-│
-├─▶ OptionsView.xaml.cs (OnApiKeyPasswordChanged)
-│   │
-│   ├─ BEFORE: writes to Config on EVERY keystroke 😱
-│   └─ AFTER:  debounces via DispatcherTimer 😌
-│
-├─▶ AppConfig.NvidiaApiKey setter
-│   │
-│   ├─ BEFORE: fires PropertyChanged even if value didn't change
-│   └─ AFTER:  guards with value-equality check
-│
-├─▶ OptionsViewModel.Config_PropertyChanged
-│   │
-│   ├─ BEFORE: triggers RefreshModelsAsync() on NvidiaApiKey change
-│   └─ AFTER:  only triggers on NvidiaModelSort (removes NvidiaApiKey)
-│
-├─▶ NvidiaProvider.Config_PropertyChanged
-│   │   fires InitializeClient() — stays (needed for real key changes)
-│
-└─▶ MainViewModel anonymous handler
-        calls _config.Save() — stays (auto-persist is desired behavior)
-```
+Wire tool call events from the AI provider all the way to the chat UI so users
+can **see** what tools are being invoked, inspect arguments, and view results
+inline. Along the way: per-tool toggles, a reusable CodeBox control for file
+snippets, max-recursion guard, history fix, dead code cleanup, and a sprinkle
+of defensive love.
 
 ---
 
-## 🌳 Viz Tree — Files Involved
+## Viz Tree
+
+```
+🔧 Tool System Completion
+├── 💬 Chat Integration
+│   ├── NvidiaProvider emits EVENT:tool_use / EVENT:tool_result
+│   ├── ChatViewModel handles both events → creates/updates tool messages
+│   └── History filter fixed to preserve tool call messages
+├── 🧩 CodeBox Control
+│   ├── Views/Shared/CodeBox.xaml + CodeBox.xaml.cs
+│   ├── Shows file path header + up to N lines of content
+│   └── Inlined in ChatView.xaml for tool result rendering
+├── ⚙️ Per-Tool Enable/Disable
+│   ├── AppConfig: EnableGrepSearch, EnableGlobSearch, EnableFindFile
+│   ├── ToolRegistry.GetOpenAITools() filters by config
+│   └── ToolsView.xaml → 3 checkboxes in Search Tools tab
+├── 🧼 Cleanup
+│   ├── Max recursion depth guard in HandleToolCallsAsync
+│   ├── SessionId wired to ToolContext (no more Guid.Empty)
+│   └── SystemPrompts.cs deleted (dead code since DynamicSystemPromptBuilder)
+```
+
+## Files Involved
 
 ```
 📁 GnarShredder/
-├── 📄 ViewModels/OptionsViewModel.cs   [MODIFIED]
-│   ├── + _refreshBusy field (Interlocked guard)
-│   ├── ~ RefreshModelsAsync() ← Dispatcher marshal + concurrent guard
-│   └── ~ Config_PropertyChanged() ← narrower filter, removed NvidiaApiKey
-│
-├── 📄 Views/Options/OptionsView.xaml.cs [MODIFIED]
-│   ├── + _debounceTimer field (DispatcherTimer, 300ms)
-│   ├── + Unloaded handler (kill timer)
-│   ├── ~ OptionsView_Loaded() ← remove RefreshModelsAsync() call
-│   └── ~ OnApiKeyPasswordChanged() ← debounce instead of direct write
-│
-├── 📄 Models/Core/AppConfig.cs         [MODIFIED]
-│   └── ~ NvidiaApiKey setter ← value-equality guard
-│
-├── 📄 Services/CLI/NvidiaProvider.cs   [MODIFIED]
-│   └── ~ InitializeClient() ← null/empty guard for baseUrl & model
-│
-├── 📄 Views/Options/OptionsView.xaml    [NO CHANGE]
-└── 📄 ViewModels/MainViewModel.cs       [NO CHANGE]
+├── Services/
+│   ├── CLI/
+│   │   └── NvidiaProvider.cs           ← MODIFY (events, depth, session)
+│   └── Tools/
+│       ├── ToolRegistry.cs              ← MODIFY (filtered GetOpenAITools)
+│       └── SystemPrompts.cs             ← DELETE (dead code)
+├── Models/
+│   └── Core/
+│       ├── AppConfig.cs                 ← MODIFY (3 new bool props)
+│       └── ChatMessage.cs              ← MODIFY (ToolFilePath computed)
+├── ViewModels/
+│   └── Chat/
+│       └── ChatViewModel.cs            ← MODIFY (history filter, tool_result)
+├── Views/
+│   ├── Chat/
+│   │   └── ChatView.xaml               ← MODIFY (tool call template)
+│   ├── Tools/
+│   │   └── ToolsView.xaml              ← MODIFY (per-tool checkboxes)
+│   └── Shared/                          ← CREATE directory
+│       └── CodeBox.xaml                 ← CREATE
+│       └── CodeBox.xaml.cs             ← CREATE
+```
+
+## Systems Involved
+
+```
+🔌 AI Provider (NvidiaProvider)
+  └── Emits tool call events → onStreamEvent
+📡 Event Router (ChatViewModel.ProcessStreamEvent)
+  └── Routes EVENT:tool_use → ProcessEvent → tool_use case
+  └── Routes EVENT:tool_result → ProcessEvent → tool_result case
+💬 Chat UI (ChatView.xaml DataTemplate)
+  └── IsToolCall trigger → inline CodeBox + tool info
+🧩 Reusable Control (CodeBox)
+  └── DependencyProperties: FilePath, Content, MaxLines
+⚙️ Config (AppConfig)
+  └── 3 new bool properties for per-tool enable/disable
 ```
 
 ---
 
-## 🌳 Viz Tree — Systems Involved
+## Glossary
 
-```
-┌──────────────────────────────────────────────────┐
-│                  OptionsViewModel                 │
-│  ┌────────────┐  ┌──────────────────────────┐    │
-│  │ Available  │  │  Config_PropertyChanged  │    │
-│  │ Models     │  │  (event handler)         │    │
-│  │ (ObsColl)  │  └──────────────────────────┘    │
-│  └────────────┘                                   │
-└──────────────────────────────────────────────────┘
-         │                        ▲
-         │ calls                  │ subscribes
-         ▼                        │
-┌──────────────────────────────────┴────────────────┐
-│                    AppConfig                       │
-│  ┌──────────────────────────────────────────┐     │
-│  │ NvidiaApiKey { set; }                    │     │
-│  │   fires PropertyChanged                 │     │
-│  │   → was: unconditionally                │     │
-│  │   → now: guards value equality          │     │
-│  └──────────────────────────────────────────┘     │
-└──────────────────────────────────────────────────┘
-         │
-         │ PropertyChanged fires to:
-         ├── OptionsViewModel
-         ├── NvidiaProvider
-         └── MainViewModel (auto-save)
-
-┌──────────────────────────────────────────────────┐
-│                 OptionsView.xaml.cs               │
-│  ┌──────────────┐   ┌───────────────────────┐    │
-│  │ OnApiKey     │   │ OptionsView_Loaded    │    │
-│  │ PasswordChgd │   │ (removes dup refresh) │    │
-│  │ (debounced)  │   └───────────────────────┘    │
-│  └──────────────┘                                 │
-└──────────────────────────────────────────────────┘
-```
+| Term | Definition |
+|------|-----------|
+| `EVENT:tool_use` | Streaming event from provider: "a tool was called" |
+| `EVENT:tool_result` | Streaming event from provider: "tool execution finished" |
+| `_pendingToolCalls` | Dictionary in ChatViewModel tracking in-flight tool calls |
+| `CodeBox` | New UserControl showing file snippet in a styled box |
+| `ToolFilePath` | Computed property on ChatMessage parsing `path` from ToolArguments JSON |
+| `MaxToolCallDepth` | Hard guard of 10 nested tool calls, throw if exceeded |
 
 ---
 
-## 📖 Glossary
+## Investigation Results
 
-| Term | Meaning |
-|------|---------|
-| **Debounce** | Delay an action until after a quiet period (300ms of no typing). Like waiting for the microwave to stop beeping before you open it. |
-| **`Interlocked.CompareExchange`** | Thread-safe way to check-and-set a flag. Prevents two treadmills from running at the same time. |
-| **Dispatcher** | WPF's way of saying "hey, UI things must happen on the UI thread." Like a bouncer at a club — only lets UI code through the right door. |
-| **`ObservableCollection`** | A list that screams "I CHANGED!" at the UI so the list refreshes. Screaming from the wrong thread causes a crash. |
-| **Value-equality guard** | Checking `if (newValue != oldValue)` before firing events. Don't call 911 if the pizza is already on the table. |
+### What Works Today ✅
 
----
+- Tools are registered, categorized, and displayed in ToolsView tabs
+- NvidiaProvider streams text, detects tool calls, executes them, sends follow-up
+- Tool definitions (`ChatTool`) are correctly attached to API requests
+- `ChatMessage` model has all the properties for tool tracking (`IsToolCall`,
+  `ToolName`, `ToolArguments`, `ToolCallId`, `ToolResult`, `ToolCompletedAt`)
+- `ChatViewModel.ProcessEvent` already has a `tool_use` handler that creates tool
+  call messages
+- `ChatView.xaml` DataTemplate already has an `IsToolCall` trigger (transparent bg)
 
-## 🔍 Investigation Results
+### What's Broken 🔴
 
-### Evidence A: `AvailableModels` thread-safety violation
+| # | Problem | Root Cause | Fix |
+|---|---------|-----------|-----|
+| 1 | Tool calls invisible in chat | NvidiaProvider never emits tool events via `onStreamEvent` | Add `EVENT:tool_use` and `EVENT:tool_result` emissions |
+| 2 | `tool_result` handler is a no-op | `ProcessEvent` case `tool_result` only logs, doesn't update the message | Find matching `_pendingToolCalls` entry, set `ToolResult` + `ToolCompletedAt` |
+| 3 | History filter drops tool messages | `ChatMessages.Where(...)` requires `!string.IsNullOrWhiteSpace(Content)` | Add `|| m.IsToolCall` to the filter |
+| 4 | History reconstruction in provider also drops them | `BuildMessageList` line 167 checks `!msg.IsToolCall` but tool messages have Role "System" not "Assistant" | Already partially works — see Needs Investigation |
+| 5 | Tool execution UI blind | No CodeBox, no result display, no per-tool status | New CodeBox control + chat template section |
 
-```
-📸 Log: "[01:48:46] CollectionView does not support changes to its
-         SourceCollection from a thread different from the Dispatcher thread."
-```
+### What's Missing 🟡
 
-**Root cause chain:**
-
-```
-MainViewModel.SelectTab("Options"):177
-└─ _ = Task.Run(async () ⇒ {                     ← thread‑pool thread
-     await OptionsViewModel.RefreshModelsAsync()   ← still thread‑pool
-     ...
-     AvailableModels.Add(model.Id);                ← 💥 CRASH on non‑UI thread
-   })
-```
-
-**Evidence at** `OptionsViewModel.cs:82,112` — `AvailableModels.Clear()` and `AvailableModels.Add()` inside `RefreshModelsAsync()`, which is called from `Task.Run` in `MainViewModel.cs:177`.
-
-**Also called from** `OptionsView.xaml.cs:32,43` — `vm?.RefreshModelsAsync()` fires from the UI thread (safe) but it's a **duplicate call** that races with the one from `SelectTab`.
+| # | Gap | Severity |
+|---|-----|----------|
+| 6 | `SessionId = Guid.Empty` in ToolContext | Low — fix by using config/generated ID |
+| 7 | No max recursion guard on nested tool calls | Medium — add `depth` param, throw > 10 |
+| 8 | No per-tool enable/disable UI | Medium — 3 new checkboxen |
+| 9 | `SystemPrompts.cs` is 100% dead | Low — delete file |
 
 ---
 
-### Evidence B: Duplicate model refresh calls
+## Needs List
 
-```
-📸 Log: "[01:48:45] Requesting model list from NVIDIA provider" ×3 at same second
-```
+### 1. NvidiaProvider.cs — Emit tool call events
 
-**Three triggers, all at `01:48:45`:**
+**Problem**: `StreamAndCollectToolCallsAsync` and `HandleToolCallsAsync` call
+`onStreamEvent` only for text chunks. Tool calls + results are invisible.
 
-| Trigger | Code Location | Why It Fires |
-|---------|--------------|--------------|
-| 1️⃣ `SelectTab("Options")` | `MainViewModel.cs:181` | Intentional — refreshes list when Options opens |
-| 2️⃣ `OptionsView_Loaded` | `OptionsView.xaml.cs:32,43` | Duplicate — Loaded event ALSO calls RefreshModelsAsync() |
-| 3️⃣ `Config_PropertyChanged` | `OptionsViewModel.cs:51-53` | Filter matches `NvidiaApiKey` — PasswordBox population triggers this |
+**Changes**:
 
-**The PasswordBox feedback loop** (`OptionsView.xaml.cs:36,46`):
-```
-ApiKeyBox.Password = vm.Config.NvidiaApiKey  ← triggers PasswordChanged
-  → OnApiKeyPasswordChanged()
-    → Config.NvidiaApiKey = ApiKeyBox.Password  ← writes same value back
-      → PropertyChanged("NvidiaApiKey")
-        → OptionsViewModel.Config_PropertyChanged()
-          → RefreshModelsAsync()  ← 🔁 DUPLICATE #3
-```
+- **`StreamAndCollectToolCallsAsync`** (line ~226-269):
+  - After the `await foreach` loop breaks (or finishes), when
+    `pendingToolCalls.Count > 0`, iterate each `PendingToolCall` and call:
+    ```csharp
+    onStreamEvent?.Invoke($"EVENT:tool_use|{tc.Name}|{tc.ArgumentsBuilder}|{tc.ToolCallId}");
+    ```
 
-Since `AppConfig.NvidiaApiKey` setter has **no value-equality guard** (`AppConfig.cs:124`), every assignment fires `PropertyChanged` even when the value is identical.
+- **`HandleToolCallsAsync`** (line ~343-380):
+  - After executing each tool call (line ~310-321), emit:
+    ```csharp
+    onStreamEvent?.Invoke($"EVENT:tool_result|{tc.Name}|{tc.ToolCallId}|{result}");
+    ```
+  - **Add `int depth = 0` parameter** to method signature (line 272)
+  - At top of method: `if (depth > 10) throw new InvalidOperationException("Max tool call recursion depth (10) exceeded.");`
+  - On recursive call (line 376): pass `depth + 1`
+  - **`ToolContext` creation** (line ~317): Replace `Guid.Empty` with
+    `Guid.TryParse(_config.SessionId, out var sid) ? sid : Guid.NewGuid()`
 
----
+- **`HandleToolCallsAsync` follow-up loop** (line ~344): wrap in try/catch
+  (already done from earlier defensive pass — verify it's there)
 
-### Evidence C: API key writes on every keystroke — no debounce
+### 2. ChatViewModel.cs — Handle tool_result + fix history
 
-```
-📸 Log: "[01:48:45] Config changed: NvidiaApiKey" ← once per character typed
-```
+**Changes**:
 
-**Evidence at** `OptionsView.xaml.cs:135`:
-```csharp
-viewModel.Config.NvidiaApiKey = ApiKeyBox.Password;  // fires EVERY keystroke
-```
+- **`SendMessage` history filter** (lines ~148-150):
+  ```csharp
+  // BEFORE:
+  .Where(m => !m.IsStreaming && !m.IsError && !string.IsNullOrWhiteSpace(m.Content))
+  // AFTER:
+  .Where(m => !m.IsStreaming && !m.IsError && (!string.IsNullOrWhiteSpace(m.Content) || m.IsToolCall))
+  ```
 
-This triggers **every single time**:
-1. `AppConfig.NvidiaApiKey` setter → `PropertyChanged` → unconditionally fires
-2. `OptionsViewModel.Config_PropertyChanged` → `RefreshModelsAsync()` ← HTTP request
-3. `NvidiaProvider.Config_PropertyChanged` → `InitializeClient()` ← recreate client
-4. `MainViewModel` anonymous handler → `_config.Save()` ← disk I/O
+- **`ProcessEvent` case `"tool_result"`** (lines ~435-438):
+  ```csharp
+  // BEFORE (no-op):
+  case "tool_result":
+      _consoleLogger.LogInfo($"[EVENT] Tool completed: {eventData}", LogSource.Chat);
+      break;
 
-Per typed character: **1 HTTP request + 1 client re-init + 1 file write**. Type 20 chars = 20 API calls. NVIDIA might rate-limit you faster than you can say "oops." 🐌
+  // AFTER:
+  case "tool_result":
+      var resultParts = eventData.Split('|', 3); // name | id | result
+      if (resultParts.Length >= 3)
+      {
+          var toolId = resultParts[1];
+          var toolResult = resultParts[2];
+          if (_pendingToolCalls.TryGetValue(toolId, out var pendingMsg))
+          {
+              pendingMsg.ToolResult = toolResult;
+              pendingMsg.ToolCompletedAt = DateTime.UtcNow;
+              _pendingToolCalls.Remove(toolId);
+              _consoleLogger.LogInfo($"[EVENT] Tool result stored for '{resultParts[0]}' ({toolId})", LogSource.Chat);
+          }
+      }
+      break;
+  ```
 
----
+### 3. AppConfig.cs — 3 new bool properties
 
-## 📋 Needs List
-
-### Need A — Thread-safe model list update 🔒
-
-| # | File | Line | Before | After |
-|---|------|------|--------|-------|
-| A1 | `OptionsViewModel.cs` | 80-119 | `RefreshModelsAsync()` runs on whatever thread calls it — crashes when called from `Task.Run` | Add `_refreshBusy` flag + marshal `AvailableModels` ops to UI dispatcher |
-
-#### A1 — `_refreshBusy` guard (prevents concurrent refreshes)
+Add after line ~108 (`ShowFreeModelsOnly`):
 
 ```csharp
-// Add field at class level
-private int _refreshBusy;
+private bool _enableGrepSearch = true;
+private bool _enableGlobSearch = true;
+private bool _enableFindFile = true;
 
-// At top of RefreshModelsAsync():
-if (Interlocked.CompareExchange(ref _refreshBusy, 1, 0) != 0)
+public bool EnableGrepSearch
 {
-    _consoleLogger?.LogInfo("Model refresh already in progress, skipping", LogSource.System);
-    return;
+    get => _enableGrepSearch;
+    set { if (_enableGrepSearch != value) { _enableGrepSearch = value; OnPropertyChanged(); } }
 }
-
-// In finally block at end (wrap existing try-catch):
-finally
+public bool EnableGlobSearch
 {
-    Interlocked.Exchange(ref _refreshBusy, 0);
+    get => _enableGlobSearch;
+    set { if (_enableGlobSearch != value) { _enableGlobSearch = value; OnPropertyChanged(); } }
+}
+public bool EnableFindFile
+{
+    get => _enableFindFile;
+    set { if (_enableFindFile != value) { _enableFindFile = value; OnPropertyChanged(); } }
 }
 ```
 
-#### A2 — Dispatcher marshal for AvailableModels ops
+### 4. ChatMessage.cs — ToolFilePath computed property
+
+Add after `ToolCompletedAt` (line ~30s):
 
 ```csharp
-// Replace AvailableModels.Clear() at line 82:
-_ = System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => AvailableModels.Clear());
-
-// Replace AvailableModels.Add(model.Id) at lines 111-113:
-_ = System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => AvailableModels.Add(model.Id));
+public string? ToolFilePath
+{
+    get
+    {
+        if (string.IsNullOrWhiteSpace(ToolArguments)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(ToolArguments);
+            return doc.RootElement.TryGetProperty("path", out var p) ? p.GetString() : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+}
 ```
 
+Add `using System.Text.Json;` if not already present at top of file.
+
+### 5. ToolRegistry.cs — Filtered GetOpenAITools
+
+**Change signature**: `GetOpenAITools()` → `GetOpenAITools(AppConfig config)`
+
+**Implementation**:
+```csharp
+public List<ChatTool> GetOpenAITools(AppConfig config)
+{
+    return _tools.Values
+        .Where(t => t.Name switch
+        {
+            "grep_search" => config.EnableGrepSearch,
+            "glob_search" => config.EnableGlobSearch,
+            "find_file" => config.EnableFindFile,
+            _ => true
+        })
+        .Select(t => ChatTool.CreateFunctionTool(t.Name, t.Description, t.InputSchema))
+        .ToList();
+}
+```
+
+### 6. NvidiaProvider.cs — Update GetOpenAITools call
+
+In `CreateRequestOptions` (line ~204-210):
+```csharp
+// BEFORE:
+var tools = _toolRegistry.GetOpenAITools();
+// AFTER:
+var tools = _toolRegistry.GetOpenAITools(_config);
+```
+
+### 7. Views/Shared/CodeBox.xaml + CodeBox.xaml.cs (NEW)
+
+**Class**: `GnarShredder.Views.Shared.CodeBox` (UserControl)
+
+**Dependency Properties**:
+- `public string FilePath` — shown in header bar
+- `public string Content` — the text to display
+- `public int MaxLines` — default 10, max lines before "Show more"
+
+**Template** (CodeBox.xaml):
+- Root: `Border` with `SecondaryBrush` background, `8` corner radius, `12` padding
+- Inner: `StackPanel`
+  - **Header**: `Border` with darker bg + `TextBlock` showing `FilePath` in monospace, semi-bold
+  - **Content area**: `ScrollViewer` with `TextBox` (read-only, monospace, dark bg) showing up to `MaxLines` via a converter or MaxLines binding
+  - **Expand button**: `Button` "Show more…" visible when content exceeds `MaxLines` (optional — stretch goal)
+
+**Code-behind** (CodeBox.xaml.cs):
+- Standard DP boilerplate with `DependencyProperty.Register`
+- `FileLineCount` computed property or converter for MaxLines enforcement
+- Simpler approach: bind `MaxLines` to TextBox's `MaxLines` property directly
+
+**Simplification**: Since WPF TextBox already supports `MaxLines`, set it directly:
+```xml
+<TextBox Text="{Binding Content, RelativeSource={RelativeSource AncestorType=UserControl}}"
+         MaxLines="{Binding MaxLines, RelativeSource={RelativeSource AncestorType=UserControl}}"
+         ... />
+```
+
+### 8. ChatView.xaml — Tool call rendering section
+
+**Add namespace** at top:
+```xml
+xmlns:shared="clr-namespace:GnarShredder.Views.Shared"
+```
+
+**In DataTemplate**, after the SystemExpander and ThinkingExpander sections, add:
+
+```xml
+<!-- Tool call message -->
+<Border Visibility="{Binding IsToolCall, Converter={StaticResource BoolToVisibilityConverter}}"
+        Background="{StaticResource SecondaryBrush}"
+        CornerRadius="8"
+        Padding="12"
+        Margin="0,4">
+    <StackPanel>
+        <TextBlock Text="{Binding ToolName, StringFormat='🔧 {0}'}"
+                   FontWeight="Bold" FontSize="13"
+                   Foreground="{StaticResource AccentBrush}" />
+        <TextBlock Text="{Binding ToolArguments}"
+                   FontSize="11"
+                   Foreground="{StaticResource TextDimBrush}"
+                   FontFamily="Consolas"
+                   Margin="0,2,0,0" />
+        <shared:CodeBox Content="{Binding ToolResult}"
+                         FilePath="{Binding ToolFilePath}"
+                         MaxLines="10"
+                         Margin="0,8,0,0"
+                         Visibility="{Binding ToolResult, Converter={StaticResource StringToVisibilityConverter}}" />
+    </StackPanel>
+</Border>
+```
+
+**Add DataTemplate trigger** to hide the old expander/textbox for tool calls:
+```xml
+<DataTrigger Binding="{Binding IsToolCall}" Value="True">
+    <Setter TargetName="SystemExpander" Property="Visibility" Value="Collapsed" />
+    <Setter TargetName="ThinkingExpander" Property="Visibility" Value="Collapsed" />
+    <Setter TargetName="MessageTextBox" Property="Visibility" Value="Collapsed" />
+</DataTrigger>
+```
+
+### 9. ToolsViewModel.cs — Per-tool enable wiring
+
+No changes needed at ViewModel level — we bind directly to `Config.EnableGrepSearch`
+etc. from XAML. The ViewModel already exposes `Config`.
+
+### 10. ToolsView.xaml — Per-tool checkboxes in Search tab
+
+In the Search Tools tab, after the search limits border, add:
+
+```xml
+<TextBlock Text="Enabled Tools"
+           Style="{StaticResource BaseTextStyle}"
+           FontWeight="SemiBold" FontSize="14"
+           Foreground="{StaticResource AccentBrush}"
+           Margin="0,15,0,8" />
+<CheckBox Content="Enable Grep Search"
+          IsChecked="{Binding Config.EnableGrepSearch}"
+          Foreground="{StaticResource TextBrush}"
+          Margin="0,0,0,5" />
+<CheckBox Content="Enable Glob Search"
+          IsChecked="{Binding Config.EnableGlobSearch}"
+          Foreground="{StaticResource TextBrush}"
+          Margin="0,0,0,5" />
+<CheckBox Content="Enable Find File"
+          IsChecked="{Binding Config.EnableFindFile}"
+          Foreground="{StaticResource TextBrush}" />
+```
+
+### 11. SystemPrompts.cs — DELETE
+
+Remove the file `Services/Tools/SystemPrompts.cs`. It is 100% dead — never
+imported, referenced, or constructed anywhere.
+
 ---
 
-### Need B — Eliminate duplicate model refreshes 🧹
+## Needs Investigation
 
-| # | File | Line | Before | After |
-|---|------|------|--------|-------|
-| B1 | `OptionsView.xaml.cs` | 32,43 | Calls `vm?.RefreshModelsAsync()` in both branches of `Loaded` | Remove both calls — already triggered by `SelectTab` in `MainViewModel` |
-| B2 | `OptionsViewModel.cs` | 51 | `Config_PropertyChanged` matches `NvidiaApiKey` → triggers model refresh | Remove `NvidiaApiKey` from filter (only `NvidiaModelSort` and `ProviderName`) |
+### Investigation 1: NvidiaProvider.BuildMessageList — tool call history reconstruction
+
+**Finding**: The history reconstruction in `BuildMessageList` (lines 155-195)
+already handles tool calls. The `switch` on `msg.Role` has cases for
+`"Assistant" when msg.IsToolCall` and creates `AssistantChatMessage` with
+`ChatToolCall` list. This looks correct as long as:
+1. The tool call messages are included in `history` (passed from ChatViewModel)
+2. The messages have correct `Role`, `ToolCallId`, `ToolName`, `ToolArguments`
+
+**Verdict**: The main fix is in ChatViewModel (step 2 above) — ensuring tool
+messages survive the `.Where()` filter. The provider side already works.
+
+### Investigation 2: ChatViewModel.ProcessEvent tool_result — does _pendingToolCalls get populated?
+
+**Finding**: `_pendingToolCalls` is populated by `RegisterToolCall(toolCallId,
+message)` which is called from `ProcessToolCall` (the `"⚙️ Tool:"` handler). But
+with the new EVENT flow, `ProcessEvent` case `"tool_use"` creates the message
+but **does not call** `RegisterToolCall`. So `_pendingToolCalls` will be empty
+when `tool_result` arrives via the EVENT flow.
+
+**Fix in `ProcessEvent` case `"tool_use"`** (lines 415-433): After creating the
+`eventMessage` and adding to `ChatMessages`, call:
+```csharp
+RegisterToolCall(toolId, eventMessage);
+```
+
+This ensures the `_pendingToolCalls` dictionary is populated, so the
+`tool_result` handler can look it up.
+
+### Investigation 3: CodeBox in ChatView — namespace and discovered types
+
+**Finding**: MainWindow.xaml imports view namespaces like this:
+```xml
+xmlns:chat="clr-namespace:GnarShredder.Views.Chat"
+```
+
+ChatView.xaml is a standalone UserControl (loaded as ContentControl content in
+MainWindow). It does NOT need to import its own namespace — it's the default.
+But for the CodeBox (in `GnarShredder.Views.Shared`), ChatView.xaml needs:
+```xml
+xmlns:shared="clr-namespace:GnarShredder.Views.Shared"
+```
+
+**Verdict**: Add the namespace import. Also create the `Views/Shared/` directory
+since it doesn't exist yet.
+
+### Investigation 4: Are there existing converters that can help?
+
+**Finding**: The app has these converters in App.xaml/Resources/Styles.xaml:
+- `BoolToVisibilityConverter` — bool → Visibility
+- `InverseBoolToVisibilityConverter` — !bool → Visibility
+- `StringToVisibilityConverter` — string → Visible if not null/empty
+- `StringToBrushConverter` — hex → Brush
+
+These will be useful:
+- `StringToVisibilityConverter` for showing CodeBox only when ToolResult has content
+- `BoolToVisibilityConverter` for showing the tool call section
+
+**Verdict**: No new converters needed. Reuse existing ones.
+
+### Investigation 5: Event ordering in Streaming flow
+
+**Scenario**: What happens when everything fires in sequence during a tool call?
+
+```
+1. Provider streams text: "Let me look at that file..."
+2. Provider hits tool call finish reason
+3. Provider emits EVENT:tool_use|read_file|{...}|id1
+4. ChatViewModel.ProcessStreamEvent → ProcessEvent → tool_use case
+   → Creates ChatMessage { IsToolCall = true, ToolName = "read_file", ... }
+   → Adds to ChatMessages
+   → Calls RegisterToolCall("id1", message)
+5. Provider executes tool
+6. Provider emits EVENT:tool_result|read_file|id1|<file content>
+7. ChatViewModel.ProcessStreamEvent → ProcessEvent → tool_result case
+   → Looks up _pendingToolCalls["id1"]
+   → Sets message.ToolResult = "<file content>"
+   → Sets message.ToolCompletedAt = DateTime.UtcNow
+   → Removes from _pendingToolCalls
+8. Provider streams follow-up text: "Here's what I found..."
+9. After completion, ChatViewModel receives CoreChatMessage
+   → Updates streaming message's final content
+```
+
+**Verdict**: The ordering works. Tool call messages appear in the chat BETWEEN
+the assistant's initial text and the follow-up response — exactly the desired UX.
+
+### Investigation 6: Will the existing TextBox/Expander show for tool calls?
+
+**Finding**: The current template has `DataTrigger` for `Role == "System"` which
+hides `MessageTextBox` and shows `SystemExpander`. Since tool call messages have
+`Role == "System"`, they'll show in the expander even after we add the new
+CodeBox section.
+
+**Fix**: Add a DataTrigger to the existing template that overrides the System
+behavior for tool calls:
+```xml
+<DataTrigger Binding="{Binding IsToolCall}" Value="True">
+    <Setter TargetName="SystemExpander" Property="Visibility" Value="Collapsed" />
+    <Setter TargetName="ThinkingExpander" Property="Visibility" Value="Collapsed" />
+    <Setter TargetName="MessageTextBox" Property="Visibility" Value="Collapsed" />
+</DataTrigger>
+```
+
+This goes in the `<DataTemplate.Triggers>` section alongside the existing
+Role="System" and IsThinking triggers.
 
 ---
 
-### Need C — Debounce API key input ⏱️
+## Adjustments
 
-| # | File | Line | Before | After |
-|---|------|------|--------|-------|
-| C1 | `OptionsView.xaml.cs` | 130-137 | `OnApiKeyPasswordChanged` writes to `Config.NvidiaApiKey` on every keystroke | Add `DispatcherTimer` — write to config only after 300ms of no typing |
-| C2 | `OptionsView.xaml.cs` | constructor | No timer cleanup | Add `Unloaded` handler → stop timer |
-
----
-
-### Need D — Defensive bonuses 🛡️
-
-| # | File | Line | Before | After |
-|---|------|------|--------|-------|
-| D1 | `AppConfig.cs` | 124 | `_nvidiaApiKey = value; OnPropertyChanged();` unconditionally | Guard: `if (_nvidiaApiKey != value) { _nvidiaApiKey = value; OnPropertyChanged(); }` |
-| D2 | `NvidiaProvider.cs` | 53 | `new Uri(baseUrl)` without null check | Guard: if `string.IsNullOrWhiteSpace(baseUrl)`, fall back to default |
-| D3 | `NvidiaProvider.cs` | 55 | `_client.GetChatClient(model)` without null check | Guard: if `string.IsNullOrWhiteSpace(model)`, fall back to default |
+| # | What | Why |
+|---|------|-----|
+| 1 | `ToolRegistry.GetOpenAITools(AppConfig)` → not overloaded, just new signature | Only one call site; no need for backward compat overload |
+| 2 | CodeBox lives in `Views/Shared/`, not `Views/Tools/` | Reusable across chat, tools, future features |
+| 3 | No `ToolResultLineCount` converter | Simpler to let WPF TextBox.MaxLines handle truncation natively; user can scroll |
+| 4 | `SessionId` fallback: `Guid.NewGuid()` if config empty | Better than `Guid.Empty` — at least it's unique |
+| 5 | Max recursion depth = 10 | Generous enough for normal AI tool usage; prevents runaway loops |
+| 6 | Tool call events emitted AFTER tool call collection, not during streaming | Cleaner separation: collect first, then emit once per tool call |
 
 ---
 
-## 🔬 Needs Investigation
+## Final Patch Plan
 
-### Need A — Thread Safety
-
-**Calls `RefreshModelsAsync()` from:** `Task.Run` (thread-pool), `Loaded` event (UI thread), `Config_PropertyChanged` (caller's thread). Three different threads can enter the method at the same time.
-
-**Without fix:** `ObservableCollection` throws `InvalidOperationException` when modified from a background thread. The model ComboBox will never populate.
-
-**`Dispatcher.InvokeAsync()`** — asynchronous, returns immediately. Best choice for fire-and-forget UI updates from background threads. Uses `DispatcherPriority.Background` by default.
-
-### Need B — Deduplication
-
-**Three concurrent refresh calls** all hit the NVIDIA API at the same time. Wasted bandwidth, potential rate limiting, UI flicker.
-
-**`_refreshBusy` flag** via `Interlocked.CompareExchange` is the simplest thread-safe guard. One-time check, no locking overhead, `finally` guarantees cleanup.
-
-### Need C — Debounce
-
-**DispatcherTimer** is the WPF-native way to schedule work on the UI thread after a delay. Lightweight, no threads created, tick runs on UI thread.
-
-**300ms debounce interval** — standard for text input. Same debounce used in VS Code's settings search, search bars, etc.
-
-### Need D — Defensive Guards
-
-**Value-equality in AppConfig:** Single guard prevents the entire PropertyChanged cascade when no actual change occurred. Highest-leverage defensive change.
-
-**Uri + model validation in NvidiaProvider:** Currently, empty values throw unhandled `UriFormatException` which propagates through `PropertyChanged` handlers and could crash the app.
+| Step | File | Action |
+|------|------|--------|
+| 1 | `Services/Tools/SystemPrompts.cs` | 🗑️ Delete file |
+| 2 | `Models/Core/AppConfig.cs` | ✏️ Add 3 `Enable*` bool properties |
+| 3 | `Models/Core/ChatMessage.cs` | ✏️ Add `ToolFilePath` computed property |
+| 4 | `Services/Tools/ToolRegistry.cs` | ✏️ Change `GetOpenAITools()` → `GetOpenAITools(AppConfig)` |
+| 5 | `Services/CLI/NvidiaProvider.cs` | ✏️ Emit events + depth guard + SessionId fix + update GetOpenAITools call |
+| 6 | `ViewModels/Chat/ChatViewModel.cs` | ✏️ Fix history filter + update tool_result handler + fix tool_use RegisterToolCall |
+| 7 | `Views/Shared/CodeBox.xaml` | 🆕 Create UserControl |
+| 8 | `Views/Shared/CodeBox.xaml.cs` | 🆕 Create code-behind with DPs |
+| 9 | `Views/Chat/ChatView.xaml` | ✏️ Add CodeBox + IsToolCall section + triggers |
+| 10 | `Views/Tools/ToolsView.xaml` | ✏️ Add per-tool checkboxes in Search tab |
+| 11 | Build & verify | `dotnet build` → 0 errors, 0 warnings |
 
 ---
 
-## ⚖️ Adjustments
-
-| Concern | Decision | Rationale |
-|---------|----------|-----------|
-| Remove `Task.Run` wrapping? | **No** — keep it. The intent is to not block the UI thread during HTTP calls. The fix is to marshal `AvailableModels` ops inside `RefreshModelsAsync()`. | The model list fetch is slow (100+ models); blocking the UI would freeze the Options tab. |
-| Remove `NvidiaApiKey` from `Config_PropertyChanged`? | **Yes** — API key doesn't affect model list. Keystroke refreshes are a bug. | The `NvidiaProvider.Config_PropertyChanged` still handles real key changes (client re-init). Only the OptionsVM's model list refresh is removed. |
-| Debounce vs throttle for API key? | **Debounce** — wait for user to stop typing before writing. | Debounce writes once: when the user pauses. More efficient for password fields. |
-| Guard all AppConfig setters or just NvidiaApiKey? | **Just NvidiaApiKey** for now (scope of A+B+C). | Each additional guard adds PR complexity. Save the full audit for another session. |
-
----
-
-## 🧩 Final Patch Plan
-
-### File 1: `ViewModels/OptionsViewModel.cs`
-
-Changes:
-- Add `_refreshBusy` field (private int)
-- Add Interlocked guard at top of `RefreshModelsAsync()` with early return
-- Add `finally` block to reset `_refreshBusy`
-- Marshal `AvailableModels.Clear()` and `AvailableModels.Add()` via `Dispatcher.InvokeAsync`
-- Remove `NvidiaApiKey` from `Config_PropertyChanged` filter
-
-### File 2: `Views/Options/OptionsView.xaml.cs`
-
-Changes:
-- Add `_debounceTimer` field (DispatcherTimer, 300ms)
-- Wire timer tick in constructor
-- Add `Unloaded` handler to stop timer
-- Remove `vm?.RefreshModelsAsync()` from both branches of `OptionsView_Loaded`
-- Replace direct config write in `OnApiKeyPasswordChanged` with timer restart
-
-### File 3: `Models/Core/AppConfig.cs`
-
-Changes:
-- Add value-equality guard to `NvidiaApiKey` setter
-
-### File 4: `Services/CLI/NvidiaProvider.cs`
-
-Changes:
-- Add empty-string guard for `baseUrl` in `InitializeClient` — fall back to default URL
-- Add empty-string guard for `model` in `InitializeClient` — fall back to default model
-
----
-
-## 📊 Stats
+## Stats
 
 | Metric | Value |
 |--------|-------|
-| **Lines of code changed** | ~45 (15 new + 30 modified/deleted) |
-| **Cups of coffee** | 2.5 ☕ |
-| **Systems modified** | 4 files across 3 layers (ViewModel, View, Model, Service) |
-| **Defensive principles applied** | 7 (null-checking, Interlocked, finally-cleanup, try-catch, value-guard, early-return, fallback-defaults) |
-| **Bugs prevented** | 3 (`CollectionView` crash, cascade on keystroke, duplicate API calls) |
-| **New fields** | 2 (`_refreshBusy`, `_debounceTimer`) |
-| **Deleted code lines** | ~12 (duplicate `RefreshModelsAsync()` calls + dead `catch` blocks) |
+| Lines of code (new) | ~150 |
+| Lines of code (modified) | ~60 |
+| Lines of code (deleted) | ~14 |
+| Cups of coffee ☕ | 3 (one for investigation, one for planning, one for the plan itself) |
+| Systems modified | 8 (6 files + 1 delete + 1 new directory with 2 files) |
+| Files created | 2 (`CodeBox.xaml`, `CodeBox.xaml.cs`) |
+| Files deleted | 1 (`SystemPrompts.cs`) |
+| Files modified | 6 (`AppConfig.cs`, `ChatMessage.cs`, `ToolRegistry.cs`, `NvidiaProvider.cs`, `ChatViewModel.cs`, `ChatView.xaml`, `ToolsView.xaml`) |

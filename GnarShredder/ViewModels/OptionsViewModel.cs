@@ -8,10 +8,12 @@ using System.Collections.Generic;
 using System.Threading;
 
 using GnarShredder.Models.Core;
+using GnarShredder.ViewModels.ImageGen;
 using GnarShredder.ViewModels.Shared;
 using OpenAI;
 using OpenAI.Models;
 using GnarShredder.Services.Logging;
+using GnarShredder.Services.Tools;
 using GnarShredder.Models.Console;
 
 namespace GnarShredder.ViewModels
@@ -28,12 +30,15 @@ public enum ModelSortOption
         private readonly ConsoleLogger _consoleLogger;
         private int _refreshBusy;
 
-        public OptionsViewModel(AppConfig config, ConsoleLogger consoleLogger)
+        public ImageGenViewModel? ImageGenViewModel { get; set; }
+
+        public OptionsViewModel(AppConfig config, ConsoleLogger consoleLogger, DynamicSystemPromptBuilder promptBuilder)
         {
             try
             {
                 _config = config ?? throw new ArgumentNullException(nameof(config));
                 _consoleLogger = consoleLogger ?? throw new ArgumentNullException(nameof(consoleLogger));
+                _promptBuilder = promptBuilder ?? throw new ArgumentNullException(nameof(promptBuilder));
                 _consoleLogger.LogInfo("OptionsViewModel initialized", LogSource.System);
                 _config.PropertyChanged += Config_PropertyChanged;
                 _consoleLogger.LogInfo("OptionsViewModel: config change handler registered", LogSource.System);
@@ -48,7 +53,7 @@ public enum ModelSortOption
         private async void Config_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             _consoleLogger?.LogInfo($"Config changed: {e.PropertyName}", LogSource.System);
-            if (e.PropertyName == nameof(Config.ProviderName) || e.PropertyName == nameof(Config.NvidiaModelSort))
+            if (e.PropertyName == nameof(Config.ProviderName) || e.PropertyName == nameof(Config.NvidiaModelSort) || e.PropertyName == nameof(Config.ShowFreeModelsOnly))
             {
                 if (!System.Windows.Application.Current.Dispatcher.CheckAccess())
                     await System.Windows.Application.Current.Dispatcher.InvokeAsync(RefreshModelsAsync);
@@ -111,6 +116,11 @@ public enum ModelSortOption
                 var max = _config.ModelListCount > 0 ? _config.ModelListCount : 30;
                 var sort = _config.NvidiaModelSort;
                 IEnumerable<OpenAI.Models.OpenAIModel> sorted = response.Value;
+                if (_config.ShowFreeModelsOnly)
+                {
+                    sorted = sorted.Where(m => AppConfig.KnownFreeModelIds.Contains(m.Id));
+                    _consoleLogger?.LogInfo($"Filtered to free models: {sorted.Count()} available", LogSource.System);
+                }
                 switch (sort)
                 {
                     case "NewestFirst":
@@ -129,6 +139,14 @@ public enum ModelSortOption
                     _ = System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => AvailableModels.Add(model.Id));
                 }
                 _consoleLogger?.LogInfo($"Loaded {AvailableModels.Count} model(s) from NVIDIA", LogSource.System);
+                if (AvailableModels.Count == 0)
+                {
+                    _consoleLogger?.LogWarning("API returned 0 models — falling back to KnownFreeModelIds", LogSource.System);
+                    foreach (var id in AppConfig.KnownFreeModelIds.Take(_config.ModelListCount > 0 ? _config.ModelListCount : 30))
+                    {
+                        _ = System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => AvailableModels.Add(id));
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -139,6 +157,9 @@ public enum ModelSortOption
                 Interlocked.Exchange(ref _refreshBusy, 0);
             }
         }
+
+        private readonly DynamicSystemPromptBuilder _promptBuilder;
+        public string EffectiveSystemPrompt => _promptBuilder.Build(_config.CustomSystemPrompt);
 
         // ==== Color‑picker commands ==== 
         public RelayCommand PickUserBubbleColorCommand => new RelayCommand(PickUserBubbleColor);

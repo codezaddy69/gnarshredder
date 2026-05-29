@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 
 namespace GnarShredder.Models.Core;
 
@@ -50,6 +51,23 @@ public class ChatMessage : INotifyPropertyChanged
     public string? ToolCallId { get; set; }
     public string? ToolResult { get; set; }
     public DateTime? ToolCompletedAt { get; set; }
+
+    public string? ToolFilePath
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(ToolArguments)) return null;
+            try
+            {
+                using var doc = JsonDocument.Parse(ToolArguments);
+                return doc.RootElement.TryGetProperty("path", out var p) ? p.GetString() : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
 
     // Metadata properties for status bar display
     public string? SessionId { get; set; }

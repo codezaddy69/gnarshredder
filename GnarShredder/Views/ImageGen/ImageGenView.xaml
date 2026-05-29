@@ -208,15 +208,28 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
-                            <!-- Negative Prompt -->
+                            <!-- Row 0: Provider -->
                             <TextBlock Grid.Row="0" Grid.Column="0"
+                                       Text="Provider"
+                                       Foreground="{StaticResource TextDimBrush}"
+                                       FontSize="11"
+                                       Margin="0,0,5,2" />
+                            <ComboBox Grid.Row="0" Grid.Column="1"
+                                      Style="{StaticResource DarkComboBoxStyle}"
+                                      ItemsSource="{Binding AvailableProviders}"
+                                      SelectedItem="{Binding SelectedProvider}"
+                                      Margin="0,0,5,4" />
+
+                            <!-- Negative Prompt -->
+                            <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
                                        Text="Negative Prompt"
                                        Foreground="{StaticResource TextDimBrush}"
                                        FontSize="11"
                                        Margin="0,0,5,2" />
-                            <TextBox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                            <TextBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
                                      Text="{Binding NegativePrompt, UpdateSourceTrigger=PropertyChanged}"
                                      Padding="8,6"
                                      Background="{StaticResource PrimaryBrush}"
@@ -230,25 +243,25 @@
                                      Margin="0,0,5,0" />
 
                             <!-- Aspect Ratio -->
-                            <TextBlock Grid.Row="0" Grid.Column="2"
+                            <TextBlock Grid.Row="1" Grid.Column="2"
                                        Text="Aspect Ratio"
                                        Foreground="{StaticResource TextDimBrush}"
                                        FontSize="11"
                                        Margin="5,0,5,2" />
-                            <ComboBox Grid.Row="1" Grid.Column="2"
-                                      Style="{StaticResource DarkComboBoxStyle}"
-                                      ItemsSource="{Binding AspectRatioOptions}"
-                                      SelectedItem="{Binding AspectRatio}"
-                                      Width="80"
-                                      Margin="5,0,5,0" />
+                            <ComboBox Grid.Row="2" Grid.Column="2"
+                                       Style="{StaticResource DarkComboBoxStyle}"
+                                       ItemsSource="{Binding AspectRatioOptions}"
+                                       SelectedItem="{Binding AspectRatio}"
+                                       Width="80"
+                                       Margin="5,0,5,0" />
 
                             <!-- Width / Height -->
-                            <TextBlock Grid.Row="0" Grid.Column="3"
+                            <TextBlock Grid.Row="1" Grid.Column="3"
                                        Text="W × H"
                                        Foreground="{StaticResource TextDimBrush}"
                                        FontSize="11"
                                        Margin="5,0,0,2" />
-                            <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal" Margin="5,0,0,0">
+                            <StackPanel Grid.Row="2" Grid.Column="3" Orientation="Horizontal" Margin="5,0,0,0">
                                 <TextBox Text="{Binding ImageWidth, UpdateSourceTrigger=PropertyChanged}"
                                          Width="50" Padding="6,6"
                                          Background="{StaticResource PrimaryBrush}"
@@ -270,12 +283,12 @@
                             </StackPanel>
 
                             <!-- Number of Images -->
-                            <TextBlock Grid.Row="2" Grid.Column="0"
+                            <TextBlock Grid.Row="3" Grid.Column="0"
                                        Text="Count"
                                        Foreground="{StaticResource TextDimBrush}"
                                        FontSize="11"
                                        Margin="0,8,5,2" />
-                            <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" Margin="0,0,5,0">
+                            <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" Margin="0,0,5,0">
                                 <Slider Minimum="1" Maximum="4"
                                         Value="{Binding NumImages}"
                                         Width="100"
@@ -289,18 +302,6 @@
                                            Width="20" />
                             </StackPanel>
 
-                            <!-- Model picker -->
-                            <TextBlock Grid.Row="2" Grid.Column="1"
-                                       Text="Model"
-                                       Foreground="{StaticResource TextDimBrush}"
-                                       FontSize="11"
-                                       Margin="0,8,5,2" />
-                            <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3"
-                                      Style="{StaticResource DarkComboBoxStyle}"
-                                      ItemsSource="{Binding ImageGenModels}"
-                                      DisplayMemberPath="DisplayName"
-                                      SelectedItem="{Binding SelectedModelOption}"
-                                      Margin="5,0,0,0" />
                         </Grid>
 
                         <!-- Row 1: Status line -->

@@ -7,6 +7,7 @@ public class RelayCommand : ICommand
 {
     private readonly Action _execute;
     private readonly Func<bool>? _canExecute;
+    private EventHandler? _canExecuteChanged;
 
     public RelayCommand(Action execute, Func<bool>? canExecute = null)
     {
@@ -24,10 +25,24 @@ public class RelayCommand : ICommand
         _execute();
     }
 
+    public void NotifyCanExecuteChanged()
+    {
+        _canExecuteChanged?.Invoke(this, EventArgs.Empty);
+        CommandManager.InvalidateRequerySuggested();
+    }
+
     public event EventHandler? CanExecuteChanged
     {
-        add => CommandManager.RequerySuggested += value;
-        remove => CommandManager.RequerySuggested -= value;
+        add
+        {
+            CommandManager.RequerySuggested += value;
+            _canExecuteChanged += value;
+        }
+        remove
+        {
+            CommandManager.RequerySuggested -= value;
+            _canExecuteChanged -= value;
+        }
     }
 }
 

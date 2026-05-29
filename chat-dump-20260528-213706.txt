@@ -1,0 +1,32 @@
+[2026-05-29T01:01:51.6671728Z] User: hey
+
+[2026-05-29T01:02:17.9796944Z] User: hey
+
+[2026-05-29T01:02:17.9897293Z] System: Request failed: The operation was canceled.
+
+[2026-05-29T01:02:24.8361656Z] User: hey
+
+[2026-05-29T01:02:24.8382972Z] System: Request failed: The operation was canceled.
+
+[2026-05-29T01:02:39.2615348Z] User: hey whats your name
+
+
+[2026-05-29T01:02:39.2645975Z] System: Request failed: The operation was canceled.
+
+[2026-05-29T01:02:39.4287983Z] System: Model 'baai/bge-m3' not found at endpoint. Check the model name and your API URL.
+
+[2026-05-29T01:02:47.9418478Z] User: hey whats your name
+
+[2026-05-29T01:02:48.0267156Z] System: Model 'google/codegemma-1.1-7b' not found at endpoint. Check the model name and your API URL.
+
+[2026-05-29T01:05:42.6754176Z] User: hey
+
+[2026-05-29T01:05:43.0619688Z] System: Model 'google/codegemma-7b' not found at endpoint. Check the model name and your API URL.
+
+[2026-05-29T01:06:00.5567797Z] User: hey whats your name
+
+[2026-05-29T01:06:00.6759205Z] System: Model 'meta/codellama-70b' not found at endpoint. Check the model name and your API URL.
+
+[2026-05-29T01:06:07.7571856Z] User: hey whats your name
+
+[2026-05-29T01:06:26.8883672Z] assistant: I'm an AI, I don't have a personal name, but I'm here to help you with any questions or tasks you have. You can call me Assistant if you'd like! How can I help you today?

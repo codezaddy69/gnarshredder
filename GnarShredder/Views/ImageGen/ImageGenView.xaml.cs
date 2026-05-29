@@ -24,9 +24,25 @@ public partial class ImageGenView : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (DataContext is ImageGenViewModel vm && !vm.IsGenerating)
+        // Style Setter DataContext="{Binding ImageGenViewModel}" doesn't always resolve
+        if (DataContext == null)
         {
-            vm.EnsureOverlayHidden();
+            // Walk up visual tree to find MainWindow -> grab its MainViewModel -> use ImageGenViewModel
+            var dp = Parent;
+            while (dp != null)
+            {
+                if (dp is System.Windows.FrameworkElement fe && fe.DataContext is ViewModels.MainViewModel vm)
+                {
+                    DataContext = vm.ImageGenViewModel;
+                    break;
+                }
+                dp = System.Windows.Media.VisualTreeHelper.GetParent(dp);
+            }
+        }
+
+        if (DataContext is ImageGenViewModel vm2 && !vm2.IsGenerating)
+        {
+            vm2.EnsureOverlayHidden();
         }
     }
 

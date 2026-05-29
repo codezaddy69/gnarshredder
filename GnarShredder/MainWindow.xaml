@@ -279,11 +279,13 @@
 
                         <!-- Engine/Model (always shown) -->
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,20,0">
-                            <TextBlock Text="{Binding ActiveEngineDisplay}"
-                                       FontWeight="SemiBold"
-                                       FontSize="14"
-                                       Foreground="{StaticResource AccentBrush}"
-                                       VerticalAlignment="Center" />
+                            <ComboBox ItemsSource="{Binding HeaderModels}"
+                                      SelectedItem="{Binding HeaderSelectedModel, Mode=TwoWay}"
+                                      Style="{StaticResource DarkComboBoxStyle}"
+                                      MinWidth="160"
+                                      FontSize="13"
+                                      FontWeight="SemiBold"
+                                      VerticalAlignment="Center" />
 
                             <!-- Active Session ID Display (Chat tab only) -->
                             <TextBlock Text="{Binding ActiveSessionDisplay}"

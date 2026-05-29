@@ -6,82 +6,159 @@
     mc:Ignorable="d"
     d:DesignHeight="450" d:DesignWidth="800">
 
-    <ScrollViewer Background="Transparent">
-        <StackPanel Margin="20">
-            <TextBlock Text="Tool Settings"
-                       Style="{StaticResource BaseTextStyle}"
-                       FontWeight="SemiBold"
-                       FontSize="18"
-                       Margin="0,0,0,20" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-            <!-- Provider selector (only NVIDIA currently) -->
-            <TextBlock Text="Provider" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
-            <ComboBox Style="{StaticResource DarkComboBoxStyle}" Margin="0,0,0,20"
-                      SelectedValue="{Binding Config.ProviderName}" SelectedValuePath="Content">
-                <ComboBoxItem Content="NVIDIA" />
-            </ComboBox>
+        <TextBlock Grid.Row="0" Text="Tool Settings"
+                   Style="{StaticResource BaseTextStyle}"
+                   FontWeight="SemiBold"
+                   FontSize="18"
+                   Margin="20,20,20,10" />
 
-            <!-- NVIDIA settings -->
-            <TextBlock Text="NVIDIA API Key" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
-<PasswordBox Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
-                      PasswordChar="*" x:Name="ApiKeyBox" PasswordChanged="OnApiKeyPasswordChanged"/>
-            <!-- Save button will be at the bottom; remove per‑field save -->
+        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0" Margin="10,0,10,10">
 
-            <TextBlock Text="Base URL (optional)" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
-            <TextBox Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
-                     Text="{Binding Config.NvidiaBaseUrl, UpdateSourceTrigger=LostFocus}"/>
+            <!-- ==================== Chat Tab ==================== -->
+            <TabItem Header="Chat" Style="{StaticResource DarkTabItemStyle}">
+                <ScrollViewer Background="Transparent">
+                    <StackPanel Margin="10">
 
-            <TextBlock Text="Model" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
-<ComboBox Style="{StaticResource DarkComboBoxStyle}" Margin="0,0,0,20"
-                        ItemsSource="{Binding AvailableModels}" SelectedItem="{Binding Config.NvidiaModel, Mode=TwoWay}"/>
+                        <TextBlock Text="NVIDIA API Key" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                        <PasswordBox Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
+                                      PasswordChar="*" x:Name="ChatApiKeyBox" PasswordChanged="OnChatApiKeyPasswordChanged"/>
 
-            <TextBlock Text="Image Gen Model" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
-<ComboBox Style="{StaticResource DarkComboBoxStyle}" Margin="0,0,0,20"
-                      SelectedValue="{Binding Config.NvidiaImageGenModel}" SelectedValuePath="Tag">
-                <ComboBoxItem Content="Qwen Image" Tag="qwen-image" />
-                <ComboBoxItem Content="Qwen Image 2512" Tag="qwen-image-2512" />
-                <ComboBoxItem Content="FLUX.2 Klein 4B" Tag="flux.2-klein-4b" />
-                <ComboBoxItem Content="Stable Diffusion 3.5 Large" Tag="stabilityai/stable-diffusion-3.5-large" />
-                <ComboBoxItem Content="FLUX.1 Schnell" Tag="black-forest-labs/flux.1-schnell" />
-                <ComboBoxItem Content="FLUX.1 Dev" Tag="black-forest-labs/flux.1-dev" />
-            </ComboBox>
+                        <TextBlock Text="Base URL (optional)" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
+                        <TextBox Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
+                                 Text="{Binding Config.NvidiaBaseUrl, UpdateSourceTrigger=LostFocus}"/>
 
-            <!-- Sort models dropdown -->
-            <TextBlock Text="Sort models by" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
-            <ComboBox Style="{StaticResource DarkComboBoxStyle}" Margin="0,0,0,20"
-                      ItemsSource="{Binding ModelSortOptions}" SelectedItem="{Binding SelectedModelSort}"/>
+                        <TextBlock Text="Sort models by" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
+                        <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                                  ItemsSource="{Binding ModelSortOptions}" SelectedItem="{Binding SelectedModelSort}"/>
 
-            <!-- Number of models to list -->
-            <TextBlock Text="How many models to show" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
-            <TextBox Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
-                     Text="{Binding Config.ModelListCount, UpdateSourceTrigger=LostFocus}"/>
+                        <TextBlock Text="How many models to show" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
+                        <TextBox Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
+                                 Text="{Binding Config.ModelListCount, UpdateSourceTrigger=LostFocus}"/>
 
-            <TextBlock Text="Project Directory" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
-            <Grid Margin="0,0,0,20">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox Grid.Column="0" Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
-                         Text="{Binding Config.ProjectDirectory, UpdateSourceTrigger=LostFocus}"/>
-                <Button Grid.Column="1" Content="📂 Browse" Click="OnBrowseClick" Style="{StaticResource GlassButtonStyle}" Margin="2,0,0,0"/>
-                <Button Grid.Column="2" Content="…" Click="OnSelectProjectFolderClick" Style="{StaticResource GlassButtonStyle}" Margin="2,0,0,0"/>
-            </Grid>
+                        <CheckBox Content="Show free models only" Margin="0,10,0,0"
+                                  IsChecked="{Binding Config.ShowFreeModelsOnly}"
+                                  Foreground="{StaticResource TextBrush}"/>
 
-            <TextBlock Text="Output Format" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
-            <ComboBox Style="{StaticResource DarkComboBoxStyle}" Margin="0,0,0,20" SelectedValue="{Binding Config.OutputFormat}" SelectedValuePath="Tag">
-                <ComboBoxItem Content="Stream JSON (Recommended)" Tag="stream-json" />
-                <ComboBoxItem Content="Text" Tag="text" />
-                <ComboBoxItem Content="JSON" Tag="json" />
-            </ComboBox>
+                        <TextBlock Text="System Prompt (appended after auto-generated tool list)"
+                                   Style="{StaticResource BaseTextStyle}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,15,0,8" />
+                         <TextBox AcceptsReturn="True"
+                                  TextWrapping="Wrap"
+                                  Padding="12,8"
+                                  MinHeight="80"
+                                  Background="{StaticResource SecondaryBrush}"
+                                  Foreground="{StaticResource TextBrush}"
+                                  BorderThickness="0"
+                                  Text="{Binding Config.CustomSystemPrompt, UpdateSourceTrigger=LostFocus}"
+                                  Margin="0,0,0,8" />
+                         <TextBlock Text="Effective system prompt (read-only)"
+                                    Style="{StaticResource BaseTextStyle}"
+                                    FontWeight="SemiBold"
+                                    Margin="0,0,0,8" />
+                         <TextBox AcceptsReturn="True"
+                                  TextWrapping="Wrap"
+                                  Padding="12,8"
+                                  MinHeight="60"
+                                  MaxHeight="120"
+                                  Background="{StaticResource SecondaryBrush}"
+                                  Foreground="{StaticResource TextDimBrush}"
+                                  BorderThickness="0"
+                                  IsReadOnly="True"
+                                  Text="{Binding EffectiveSystemPrompt, Mode=OneWay}"
+                                  Margin="0,0,0,15" />
 
-            <CheckBox Content="Auto‑approve tool executions" Margin="0,0,0,20" IsChecked="{Binding Config.AutoApproveTools}" Foreground="{StaticResource TextBrush}"/>
+                         <TextBlock Text="Project Directory" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
+                                     Text="{Binding Config.ProjectDirectory, UpdateSourceTrigger=LostFocus}"/>
+                            <Button Grid.Column="1" Content="📂 Browse" Click="OnBrowseClick" Style="{StaticResource GlassButtonStyle}" Margin="2,0,0,0"/>
+                            <Button Grid.Column="2" Content="…" Click="OnSelectProjectFolderClick" Style="{StaticResource GlassButtonStyle}" Margin="2,0,0,0"/>
+                        </Grid>
 
-            <TextBlock Text="CLI Timeout (seconds)" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
-            <Slider Minimum="30" Maximum="600" Value="{Binding Config.CliTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10"/>
-            <TextBlock Text="{Binding Config.CliTimeoutSeconds, StringFormat='Timeout: {0} seconds'}" Style="{StaticResource BaseTextStyle}" Foreground="{StaticResource TextDimBrush}" Margin="0,0,0,20"/>
+                        <TextBlock Text="Output Format" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
+                        <ComboBox Style="{StaticResource DarkComboBoxStyle}" SelectedValue="{Binding Config.OutputFormat}" SelectedValuePath="Tag">
+                            <ComboBoxItem Content="Stream JSON (Recommended)" Tag="stream-json" />
+                            <ComboBoxItem Content="Text" Tag="text" />
+                            <ComboBoxItem Content="JSON" Tag="json" />
+                        </ComboBox>
 
-        </StackPanel>
-    </ScrollViewer>
+                        <CheckBox Content="Auto‑approve tool executions" Margin="0,15,0,10" IsChecked="{Binding Config.AutoApproveTools}" Foreground="{StaticResource TextBrush}"/>
+
+                        <TextBlock Text="CLI Timeout (seconds)" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
+                        <Slider Minimum="30" Maximum="600" Value="{Binding Config.CliTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="{Binding Config.CliTimeoutSeconds, StringFormat='Timeout: {0} seconds'}" Style="{StaticResource BaseTextStyle}" Foreground="{StaticResource TextDimBrush}" Margin="0,5,0,10"/>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ==================== Image Gen Tab ==================== -->
+            <TabItem Header="Image Gen" Style="{StaticResource DarkTabItemStyle}">
+                <ScrollViewer Background="Transparent">
+                    <StackPanel Margin="10">
+
+                        <TextBlock Text="NVIDIA API Key" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                        <PasswordBox Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
+                                      PasswordChar="*" x:Name="ApiKeyBox" PasswordChanged="OnApiKeyPasswordChanged"/>
+
+                        <TextBlock Text="Provider" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
+                        <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                                  ItemsSource="{Binding ImageGenViewModel.AvailableProviders}"
+                                  SelectedItem="{Binding ImageGenViewModel.SelectedProvider}"/>
+
+                        <TextBlock Text="Gemini API Key" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"
+                                   Visibility="{Binding ImageGenViewModel.ShowGeminiFields, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        <PasswordBox Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
+                                      PasswordChar="*" x:Name="GeminiApiKeyBox" PasswordChanged="OnGeminiApiKeyPasswordChanged"
+                                      Visibility="{Binding ImageGenViewModel.ShowGeminiFields, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+                        <TextBlock Text="Default Width" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
+                                     Text="{Binding Config.ImageGenWidth, UpdateSourceTrigger=LostFocus}"/>
+                            <TextBlock Grid.Column="1" Text=" × " Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" Margin="4,0"/>
+                            <TextBox Grid.Column="2" Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
+                                     Text="{Binding Config.ImageGenHeight, UpdateSourceTrigger=LostFocus}"/>
+                        </Grid>
+
+                        <TextBlock Text="Auto-save Images" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
+                        <CheckBox Content="Save generated images to disk" Margin="0,0,0,8" IsChecked="{Binding Config.ImageGenAutoSave}" Foreground="{StaticResource TextBrush}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Padding="12,8" Background="{StaticResource SecondaryBrush}" Foreground="{StaticResource TextBrush}" BorderThickness="0"
+                                     Text="{Binding Config.ImageGenOutputPath, UpdateSourceTrigger=LostFocus}"/>
+                            <Button Grid.Column="1" Content="📂 Browse" Click="OnBrowseImageGenOutputClick" Style="{StaticResource GlassButtonStyle}" Margin="2,0,0,0"/>
+                        </Grid>
+
+                        <TextBlock Text="Generation Timeout (seconds)" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
+                        <Slider Minimum="15" Maximum="300" TickFrequency="15" IsSnapToTickEnabled="True"
+                                Value="{Binding Config.ImageGenTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="{Binding Config.ImageGenTimeoutSeconds, StringFormat='Timeout: {0}s'}" Style="{StaticResource BaseTextStyle}" Foreground="{StaticResource TextDimBrush}" Margin="0,5,0,10"/>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+        </TabControl>
+    </Grid>
 </UserControl>

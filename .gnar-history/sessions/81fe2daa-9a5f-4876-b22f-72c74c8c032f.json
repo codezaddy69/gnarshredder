@@ -1,0 +1,48 @@
+{
+  "Id": "81fe2daa-9a5f-4876-b22f-72c74c8c032f",
+  "Timestamp": "2026-05-28T21:57:26.1029309Z",
+  "Title": "Session 8bfde478",
+  "Messages": [
+    {
+      "Id": "9e1c8ae1-fa22-4b4b-9b8e-e627c2fe7919",
+      "Role": "User",
+      "Content": "hello",
+      "Timestamp": "2026-05-28T21:57:15.9022527Z",
+      "IsStreaming": false,
+      "IsError": false,
+      "IsThinking": false,
+      "IsToolCall": false,
+      "ToolName": null,
+      "ToolArguments": null,
+      "ToolCallId": null,
+      "ToolResult": null,
+      "ToolCompletedAt": null,
+      "SessionId": null,
+      "MessageId": null,
+      "TokenCount": null,
+      "Cost": null
+    },
+    {
+      "Id": "6fd47a1c-e528-4405-9efc-721f9a0cea7f",
+      "Role": "assistant",
+      "Content": "Hello! How can I help you today?",
+      "Timestamp": "2026-05-28T21:57:26.0943098Z",
+      "IsStreaming": false,
+      "IsError": false,
+      "IsThinking": false,
+      "IsToolCall": false,
+      "ToolName": null,
+      "ToolArguments": null,
+      "ToolCallId": null,
+      "ToolResult": null,
+      "ToolCompletedAt": null,
+      "SessionId": null,
+      "MessageId": null,
+      "TokenCount": null,
+      "Cost": null
+    }
+  ],
+  "MessageCount": 2,
+  "TokenCount": 0,
+  "Cost": 0
+}
