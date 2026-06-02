@@ -9,6 +9,10 @@ public class ChatMessage : INotifyPropertyChanged
 {
     private string _content = string.Empty;
     private bool _isStreaming;
+    private string? _toolResult;
+    private string? _toolFilePath;
+    private bool _toolFilePathDirty = true;
+    private string? _toolArguments;
 
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Role { get; set; } = string.Empty;
@@ -47,25 +51,62 @@ public class ChatMessage : INotifyPropertyChanged
     // Tool call tracking properties
     public bool IsToolCall { get; set; }
     public string? ToolName { get; set; }
-    public string? ToolArguments { get; set; } // JSON string
+
+    public string? ToolArguments
+    {
+        get => _toolArguments;
+        set
+        {
+            if (_toolArguments != value)
+            {
+                _toolArguments = value;
+                _toolFilePathDirty = true;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     public string? ToolCallId { get; set; }
-    public string? ToolResult { get; set; }
+
+    public string? ToolResult
+    {
+        get => _toolResult;
+        set
+        {
+            if (_toolResult != value)
+            {
+                _toolResult = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     public DateTime? ToolCompletedAt { get; set; }
 
     public string? ToolFilePath
     {
         get
         {
-            if (string.IsNullOrWhiteSpace(ToolArguments)) return null;
-            try
+            if (_toolFilePathDirty)
             {
-                using var doc = JsonDocument.Parse(ToolArguments);
-                return doc.RootElement.TryGetProperty("path", out var p) ? p.GetString() : null;
+                _toolFilePath = ComputeToolFilePath();
+                _toolFilePathDirty = false;
             }
-            catch
-            {
-                return null;
-            }
+            return _toolFilePath;
+        }
+    }
+
+    private string? ComputeToolFilePath()
+    {
+        if (string.IsNullOrWhiteSpace(_toolArguments)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(_toolArguments);
+            return doc.RootElement.TryGetProperty("path", out var p) ? p.GetString() : null;
+        }
+        catch
+        {
+            return null;
         }
     }
 

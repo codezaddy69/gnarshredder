@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Code\\gnarshredder\\gnarshredder\\GnarShredder.csproj": {}
+    "C:\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj": {}
   },
   "projects": {
-    "C:\\Code\\gnarshredder\\gnarshredder\\GnarShredder.csproj": {
+    "C:\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Code\\gnarshredder\\gnarshredder\\GnarShredder.csproj",
+        "projectUniqueName": "C:\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj",
         "projectName": "GnarShredder",
-        "projectPath": "C:\\Code\\gnarshredder\\gnarshredder\\GnarShredder.csproj",
+        "projectPath": "C:\\code\\gnarshredder\\gnarshredder\\GnarShredder.csproj",
         "packagesPath": "C:\\Users\\rogue\\.nuget\\packages\\",
-        "outputPath": "C:\\Code\\gnarshredder\\gnarshredder\\obj\\",
+        "outputPath": "C:\\code\\gnarshredder\\gnarshredder\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\rogue\\AppData\\Roaming\\NuGet\\NuGet.Config"

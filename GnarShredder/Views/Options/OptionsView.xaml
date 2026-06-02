@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:views="clr-namespace:GnarShredder.Views.Options"
     mc:Ignorable="d"
     d:DesignHeight="450" d:DesignWidth="800">
 
@@ -45,35 +46,7 @@
                                   IsChecked="{Binding Config.ShowFreeModelsOnly}"
                                   Foreground="{StaticResource TextBrush}"/>
 
-                        <TextBlock Text="System Prompt (appended after auto-generated tool list)"
-                                   Style="{StaticResource BaseTextStyle}"
-                                   FontWeight="SemiBold"
-                                   Margin="0,15,0,8" />
-                         <TextBox AcceptsReturn="True"
-                                  TextWrapping="Wrap"
-                                  Padding="12,8"
-                                  MinHeight="80"
-                                  Background="{StaticResource SecondaryBrush}"
-                                  Foreground="{StaticResource TextBrush}"
-                                  BorderThickness="0"
-                                  Text="{Binding Config.CustomSystemPrompt, UpdateSourceTrigger=LostFocus}"
-                                  Margin="0,0,0,8" />
-                         <TextBlock Text="Effective system prompt (read-only)"
-                                    Style="{StaticResource BaseTextStyle}"
-                                    FontWeight="SemiBold"
-                                    Margin="0,0,0,8" />
-                         <TextBox AcceptsReturn="True"
-                                  TextWrapping="Wrap"
-                                  Padding="12,8"
-                                  MinHeight="60"
-                                  MaxHeight="120"
-                                  Background="{StaticResource SecondaryBrush}"
-                                  Foreground="{StaticResource TextDimBrush}"
-                                  BorderThickness="0"
-                                  IsReadOnly="True"
-                                  Text="{Binding EffectiveSystemPrompt, Mode=OneWay}"
-                                  Margin="0,0,0,15" />
-
+                        <!-- System prompt moved to Tools tab -->
                          <TextBlock Text="Project Directory" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -157,6 +130,11 @@
 
                     </StackPanel>
                 </ScrollViewer>
+            </TabItem>
+
+            <!-- ==================== Models Tab ==================== -->
+            <TabItem Header="Models" Style="{StaticResource DarkTabItemStyle}">
+                <views:ModelsTabView DataContext="{Binding ModelsTabViewModel}" />
             </TabItem>
 
         </TabControl>

@@ -9,11 +9,13 @@ using System.Threading;
 
 using GnarShredder.Models.Core;
 using GnarShredder.ViewModels.ImageGen;
+using GnarShredder.ViewModels.Options;
 using GnarShredder.ViewModels.Shared;
 using OpenAI;
 using OpenAI.Models;
 using GnarShredder.Services.Logging;
 using GnarShredder.Services.Tools;
+using GnarShredder.Services.Metadata;
 using GnarShredder.Models.Console;
 
 namespace GnarShredder.ViewModels
@@ -31,6 +33,7 @@ public enum ModelSortOption
         private int _refreshBusy;
 
         public ImageGenViewModel? ImageGenViewModel { get; set; }
+        public ModelsTabViewModel? ModelsTabViewModel { get; set; }
 
         public OptionsViewModel(AppConfig config, ConsoleLogger consoleLogger, DynamicSystemPromptBuilder promptBuilder)
         {
@@ -39,6 +42,7 @@ public enum ModelSortOption
                 _config = config ?? throw new ArgumentNullException(nameof(config));
                 _consoleLogger = consoleLogger ?? throw new ArgumentNullException(nameof(consoleLogger));
                 _promptBuilder = promptBuilder ?? throw new ArgumentNullException(nameof(promptBuilder));
+                ModelsTabViewModel = new ModelsTabViewModel(new ModelMetadataProvider(), config);
                 _consoleLogger.LogInfo("OptionsViewModel initialized", LogSource.System);
                 _config.PropertyChanged += Config_PropertyChanged;
                 _consoleLogger.LogInfo("OptionsViewModel: config change handler registered", LogSource.System);
@@ -159,13 +163,13 @@ public enum ModelSortOption
         }
 
         private readonly DynamicSystemPromptBuilder _promptBuilder;
-        public string EffectiveSystemPrompt => _promptBuilder.Build(_config.CustomSystemPrompt);
+        public string EffectiveSystemPrompt => _promptBuilder.Build(_config.CustomSystemPrompt, _config);
 
         // ==== Color‑picker commands ==== 
-        public RelayCommand PickUserBubbleColorCommand => new RelayCommand(PickUserBubbleColor);
-        public RelayCommand PickAiBubbleColorCommand => new RelayCommand(PickAiBubbleColor);
-        public RelayCommand PickUserTextColorCommand => new RelayCommand(PickUserTextColor);
-        public RelayCommand PickAiTextColorCommand => new RelayCommand(PickAiTextColor);
+        public Shared.RelayCommand PickUserBubbleColorCommand => new Shared.RelayCommand(PickUserBubbleColor);
+        public Shared.RelayCommand PickAiBubbleColorCommand => new Shared.RelayCommand(PickAiBubbleColor);
+        public Shared.RelayCommand PickUserTextColorCommand => new Shared.RelayCommand(PickUserTextColor);
+        public Shared.RelayCommand PickAiTextColorCommand => new Shared.RelayCommand(PickAiTextColor);
 
         private void PickUserBubbleColor()
         {

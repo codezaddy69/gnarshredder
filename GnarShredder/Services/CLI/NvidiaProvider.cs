@@ -123,6 +123,20 @@ public class NvidiaProvider : ICliProvider, IDisposable
                 _logger?.LogInfo($"[API] Tool calls detected ({toolCalls.Count}), executing and making follow-up request", LogSource.AI);
                 await HandleToolCallsAsync(messages, requestOptions, sb, toolCalls, workingDirectory, onStreamEvent, cancellationToken);
             }
+            else if (sb.Length > 0)
+            {
+                // Model may have written text-based JSON tool calls instead of using native API function calling
+                var textCalls = ExtractToolCallsFromText(sb.ToString());
+                if (textCalls.Count > 0)
+                {
+                    _logger?.LogInfo($"[API] Detected {textCalls.Count} text-based tool calls in initial response", LogSource.AI);
+                    sb.Clear();
+                    var pendingCalls = new Dictionary<int, PendingToolCall>();
+                    foreach (var tc in textCalls)
+                        pendingCalls[pendingCalls.Count] = tc;
+                    await HandleToolCallsAsync(messages, requestOptions, sb, pendingCalls, workingDirectory, onStreamEvent, cancellationToken);
+                }
+            }
 
             _logger?.LogInfo($"[API] Response received ({sb.Length} characters)", LogSource.AI);
         }
@@ -305,7 +319,7 @@ public class NvidiaProvider : ICliProvider, IDisposable
         CancellationToken ct,
         int depth = 0)
     {
-        const int maxDepth = 10;
+        int maxDepth = Math.Clamp(_config.MaxToolRecursionDepth, 1, 100); // defensive, from config
         if (depth > maxDepth)
         {
             var errMsg = $"Max tool call recursion depth ({maxDepth}) exceeded.";
@@ -416,6 +430,44 @@ public class NvidiaProvider : ICliProvider, IDisposable
                     break;
                 }
             }
+
+            // After streaming ends, check if response contained text-based tool calls (defensive processing)
+            if (sb.Length > 0)
+            {
+                var fullText = sb.ToString();
+                var textCalls = ExtractToolCallsFromText(fullText);
+                if (textCalls.Count > 0)
+                {
+                    _logger?.LogInfo($"[TOOL] Detected {textCalls.Count} text-based tool invocations in follow-up response", LogSource.AI);
+                    // Clear the text buffer so JSON tool invocations don't appear as assistant text
+                    sb.Clear();
+                    
+                    // Add text-based calls to pending calls for recursive processing
+                    var pendingCalls = new Dictionary<int, PendingToolCall>();
+                    foreach (var tc in textCalls)
+                    {
+                        pendingCalls[pendingCalls.Count] = tc;
+                    }
+                    
+                    // Recurse to handle these text-based calls (defensive: ensure we don't exceed max depth)
+                    if (pendingCalls.Count > 0 && depth + 1 <= maxDepth)
+                    {
+                        await HandleToolCallsAsync(messages, options, sb, pendingCalls, workingDirectory, onStreamEvent, ct, depth + 1);
+                    }
+                    else if (pendingCalls.Count > 0)
+                    {
+                        _logger?.LogWarning($"[TOOL] Skipping text-based tool calls due to max depth limit", LogSource.AI);
+                    }
+                }
+            }
+
+            // If still no content and tools were executed, provide a meaningful summary for the user
+            if (sb.Length == 0 && toolCalls.Count > 0)
+            {
+                var toolNames = string.Join(", ", toolCalls.Values.Select(tc => tc.Name));
+                _logger?.LogInfo($"[TOOL] No text response after executing tools: {toolNames}", LogSource.AI);
+                sb.Append($"✅ Executed {toolCalls.Count} tools: {toolNames}");
+            }
         }
         catch (Exception ex)
         {
@@ -443,6 +495,79 @@ public class NvidiaProvider : ICliProvider, IDisposable
         if (msg.Contains("timeout", StringComparison.OrdinalIgnoreCase) || msg.Contains("timed out", StringComparison.OrdinalIgnoreCase))
             return "Request timed out. The model may be overloaded or unavailable.";
         return $"Request failed: {msg}";
+    }
+
+    /// <summary>
+    /// Extracts tool calls from text content using JSON pattern matching.
+    /// Scans text for JSON objects with "tool" and "arguments" properties.
+    /// Used to handle models that write tool invocations as plain text.
+    /// </summary>
+    /// <param name="text">Text content to scan for JSON tool invocations</param>
+    /// <returns>List of PendingToolCall objects found in text</returns>
+    private static List<PendingToolCall> ExtractToolCallsFromText(string text)
+    {
+        var results = new List<PendingToolCall>();
+        if (string.IsNullOrWhiteSpace(text)) return results;
+
+        int idx = 0;
+        while (idx < text.Length)
+        {
+            // Look for start of JSON tool invocation (case-insensitive)
+            var start = text.IndexOf("{\"tool\":", idx, StringComparison.OrdinalIgnoreCase);
+            if (start < 0) break;
+
+            // Find the matching closing brace (defensive brace counting)
+            int braceDepth = 0;
+            int end = -1;
+            for (int i = start; i < text.Length; i++)
+            {
+                if (text[i] == '{') braceDepth++;
+                else if (text[i] == '}')
+                {
+                    braceDepth--;
+                    if (braceDepth == 0) 
+                    { 
+                        end = i; 
+                        break; 
+                    }
+                }
+            }
+            if (end < 0) break; // Incomplete JSON, stop scanning
+
+            var json = text.Substring(start, end - start + 1);
+            idx = end + 1;
+
+            try
+            {
+                // Parse JSON and validate structure
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                
+                // Validate required properties and types
+                if (!root.TryGetProperty("tool", out var toolProp) || toolProp.ValueKind != JsonValueKind.String)
+                    continue;
+                if (!root.TryGetProperty("arguments", out var argsProp) || argsProp.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                // Extract tool information
+                var toolName = toolProp.GetString()!;
+                var argsJson = argsProp.GetRawText();
+                var callId = Guid.NewGuid().ToString();
+
+                results.Add(new PendingToolCall
+                {
+                    ToolCallId = callId,
+                    Name = toolName,
+                    ArgumentsBuilder = new StringBuilder(argsJson)
+                });
+            }
+            catch (JsonException)
+            {
+                // Malformed JSON, skip and continue scanning (defensive: don't fail entire operation)
+            }
+        }
+
+        return results;
     }
 
     private class PendingToolCall

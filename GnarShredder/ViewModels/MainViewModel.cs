@@ -256,7 +256,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 OptionsViewModel.ImageGenViewModel = ImageGenViewModel;
                 _logger.LogInfo("MainViewModel: OptionsViewModel.ImageGenViewModel wired", LogSource.System);
 
-                ToolsViewModel = new ToolsViewModel(_config, _logger, toolRegistry);
+                ToolsViewModel = new ToolsViewModel(_config, _logger, toolRegistry, promptBuilder);
                 _logger.LogInfo("MainViewModel: ToolsViewModel created", LogSource.System);
 
                 ChatViewModel = new ChatViewModel(_cliService, _config, promptBuilder, _backgroundTaskService, _historyService, _logger);

@@ -32,6 +32,25 @@ protected override async void OnStartup(StartupEventArgs e)
 
             try
             {
+                // -----------------------------------------------------------------
+                // 1️⃣ Clean up old config from %APPDATA% if it exists – we now store the
+                //    config file next to the project (current working directory).
+                // -----------------------------------------------------------------
+                var oldConfigDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "GnarShredder");
+                if (Directory.Exists(oldConfigDir))
+                {
+                    try
+                    {
+                        Directory.Delete(oldConfigDir, recursive: true);
+                    }
+                    catch
+                    {
+                        // Swallow any exception – we don't want a failure here to block the app.
+                    }
+                }
+
                 var loadedConfig = AppConfig.Load();
 
                 var host = Microsoft.Extensions.Hosting.Host.CreateDefaultBuilder()

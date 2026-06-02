@@ -20,6 +20,8 @@ public class AppConfig : INotifyPropertyChanged
     private string _nvidiaBaseUrl = "https://integrate.api.nvidia.com/v1";
     private string _nvidiaModel = "openai/gpt-oss-120b";
     private string _nvidiaModelSort = "Alphabetical";
+    // Maximum recursion depth for tool call chains (defensive safeguard)
+    private int _maxToolRecursionDepth = 10;
 
     // Tool settings
     private bool _toolsEnabled = true;
@@ -168,6 +170,25 @@ public string NvidiaModel
             set { _nvidiaModelSort = value; OnPropertyChanged(); }
         }
 
+        /// <summary>
+        /// Maximum recursion depth for tool call chains. Defensive limit to avoid infinite loops.
+        /// </summary>
+        public int MaxToolRecursionDepth
+        {
+            get => _maxToolRecursionDepth;
+            set
+            {
+                // Enforce a sane minimum and maximum (1..100)
+                if (value < 1) value = 1;
+                if (value > 100) value = 100;
+                if (_maxToolRecursionDepth != value)
+                {
+                    _maxToolRecursionDepth = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
         private string _imageGenProvider = "Gemini";
         public string ImageGenProvider
         {
@@ -312,8 +333,9 @@ public string NvidiaModel
     // Store config in user-writable location
     public static string GetConfigPath()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var configDir = Path.Combine(appData, "GnarShredder");
+        // Store configuration alongside the project (same folder as the executable or the working directory)
+        // This makes the config portable and visible to the user without hidden AppData paths.
+        var configDir = Directory.GetCurrentDirectory();
         Directory.CreateDirectory(configDir);
         return Path.Combine(configDir, ConfigFileName);
     }

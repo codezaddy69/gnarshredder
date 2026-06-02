@@ -9,19 +9,23 @@ using GnarShredder.ViewModels.Shared;
 
 namespace GnarShredder.ViewModels;
 
-public class ToolsViewModel : ViewModelBase
-{
-    private readonly AppConfig _config;
-    private readonly ConsoleLogger _logger;
-    private readonly ToolRegistry _registry;
+    public class ToolsViewModel : ViewModelBase
+    {
+        private readonly AppConfig _config;
+        private readonly ConsoleLogger _logger;
+        private readonly ToolRegistry _registry;
+        private readonly DynamicSystemPromptBuilder _promptBuilder;
+
 
     private string _selectedToolTab = "File Tools";
 
-    public ToolsViewModel(AppConfig config, ConsoleLogger logger, ToolRegistry registry)
-    {
-        _config = config ?? throw new ArgumentNullException(nameof(config));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        public ToolsViewModel(AppConfig config, ConsoleLogger logger, ToolRegistry registry, DynamicSystemPromptBuilder promptBuilder)
+        {
+            _config = config ?? throw new ArgumentNullException(nameof(config));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+            _promptBuilder = promptBuilder ?? throw new ArgumentNullException(nameof(promptBuilder));
+
 
         BrowseScriptPathCommand = new RelayCommand(BrowseScriptPath);
         SelectToolTabCommand = new RelayCommand<string>(SelectToolTab);
@@ -30,7 +34,11 @@ public class ToolsViewModel : ViewModelBase
         _logger.LogInfo($"ToolsViewModel: {_registry.GetAllTools().Count} tools loaded.", LogSource.Tools);
     }
 
-    public AppConfig Config => _config;
+        public AppConfig Config => _config;
+
+        // System prompt (editable) lives in Config.CustomSystemPrompt.
+        // The effective prompt (read‑only) includes the tool list and any custom suffix.
+        public string EffectiveSystemPrompt => _promptBuilder.Build(_config.CustomSystemPrompt, _config);
 
     public string SelectedToolTab
     {

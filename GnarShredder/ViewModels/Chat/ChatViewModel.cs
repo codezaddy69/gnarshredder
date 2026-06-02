@@ -18,6 +18,19 @@ using GnarShredder.ViewModels.Shared;
 
 namespace GnarShredder.ViewModels.Chat;
 
+/// <summary>
+/// Main chat view model that handles AI conversations, tool execution, and user interactions.
+/// Implements MVVM pattern with INotifyPropertyChanged and comprehensive error handling.
+/// </summary>
+/// <remarks>
+/// Key features:
+/// - AI conversation management with streaming support
+/// - Tool call registration and result handling
+/// - Event-based streaming with batch processing for UI performance
+/// - Session management and auto-save functionality
+/// - Error handling with user-friendly messages
+/// - Tool call visibility and UI state management
+/// </remarks>
 public class ChatViewModel : ViewModelBase, IDisposable
 {
     private readonly CliService _cliService;
@@ -28,9 +41,12 @@ public class ChatViewModel : ViewModelBase, IDisposable
     private readonly HistoryService _historyService;
     private readonly ConsoleLogger _consoleLogger;
     private readonly Dictionary<string, ChatMessage> _pendingToolCalls = new();
+    private readonly List<string> _eventBuffer = new();
+    private readonly System.Windows.Threading.DispatcherTimer _batchTimer;
 
     private string _inputText = string.Empty;
     private bool _isProcessing;
+    private bool _isSending;
     private object _processingContent = "🌀 Processing...";
     private CancellationTokenSource? _currentOperationCts;
     private string _currentSessionId = string.Empty;
@@ -110,6 +126,12 @@ public class ChatViewModel : ViewModelBase, IDisposable
             ClearChatCommand = new RelayCommand(ClearChat);
             CompactChatCommand = new RelayCommand(CompactChat, () => ChatMessages.Count >= 5);
 
+            _batchTimer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(50)
+            };
+            _batchTimer.Tick += (s, e) => FlushEventBuffer();
+
             _consoleLogger.LogInfo("ChatViewModel initialized", LogSource.Chat);
         }
         catch (Exception ex)
@@ -126,11 +148,15 @@ public class ChatViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        // Prevent double-send
+        if (_isSending) return;
+        _isSending = true;
+        IsProcessing = true;
+
         // Cancel any in-flight operation
         _currentOperationCts?.Cancel();
         _currentOperationCts?.Dispose();
         var cts = _currentOperationCts = new CancellationTokenSource();
-
 
         var userMessage = new ChatMessage
         {
@@ -153,7 +179,7 @@ public class ChatViewModel : ViewModelBase, IDisposable
             string? systemPrompt = null;
             if (_config.ToolsEnabled)
             {
-                systemPrompt = _promptBuilder.Build(_config.CustomSystemPrompt);
+                systemPrompt = _promptBuilder.Build(_config.CustomSystemPrompt, _config);
             }
 
             var response = await _cliService.ExecutePromptAsync(
@@ -161,11 +187,12 @@ public class ChatViewModel : ViewModelBase, IDisposable
                 _config.ProjectDirectory,
                 streamEvent =>
                 {
-                    System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                    lock (_eventBuffer)
                     {
-                        ProcessStreamEvent(streamEvent);
-                        OnPropertyChanged(nameof(ChatMessages));
-                    });
+                        _eventBuffer.Add(streamEvent);
+                        if (!_batchTimer.IsEnabled)
+                            _batchTimer.Start();
+                    }
                 },
                 cts.Token,
                 history,
@@ -181,17 +208,30 @@ public class ChatViewModel : ViewModelBase, IDisposable
                     ChatMessages.Remove(msg);
                 }
 
+                // Defensive: find the last assistant message to update, or add new response if none exists
                 var lastMessage = ChatMessages.LastOrDefault();
                 if (lastMessage != null && lastMessage.Role == "Assistant")
                 {
-                    lastMessage.Content = response.Content;
+                    // Only overwrite content if it's not empty, to preserve tool call details
+                    // This prevents empty responses from erasing useful tool information
+                    if (!string.IsNullOrEmpty(response.Content))
+                    {
+                        _consoleLogger?.LogInfo($"[CHAT] Updating assistant message with content: {response.Content.Length} chars", LogSource.Chat);
+                        lastMessage.Content = response.Content;
+                    }
+                    else
+                    {
+                        _consoleLogger?.LogInfo("[CHAT] Skipping content update - response content is empty", LogSource.Chat);
+                    }
+                    
+                    // Update message state flags
                     lastMessage.IsStreaming = false;
                     lastMessage.IsError = response.IsError;
-                    // Tool calls are handled as separate messages, no need to detect here
-
+                    _consoleLogger?.LogInfo($"[CHAT] Assistant message updated - IsStreaming: {lastMessage.IsStreaming}, IsError: {lastMessage.IsError}", LogSource.Chat);
                 }
                 else
                 {
+                    _consoleLogger?.LogInfo($"[CHAT] Adding new response message: Role={response.Role}, ContentLength={response.Content?.Length ?? 0}", LogSource.Chat);
                     ChatMessages.Add(response);
                 }
 
@@ -246,13 +286,33 @@ public class ChatViewModel : ViewModelBase, IDisposable
         }
         finally
         {
+            FlushEventBuffer();
             IsProcessing = false;
+            _isSending = false;
             cts?.Dispose();
             if (ReferenceEquals(_currentOperationCts, cts))
             {
                 _currentOperationCts = null;
             }
         }
+    }
+
+    private void FlushEventBuffer()
+    {
+        _batchTimer.Stop();
+        List<string> batch;
+        lock (_eventBuffer)
+        {
+            if (_eventBuffer.Count == 0) return;
+            batch = new List<string>(_eventBuffer);
+            _eventBuffer.Clear();
+        }
+        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+        {
+            foreach (var ev in batch)
+                ProcessStreamEvent(ev);
+            OnPropertyChanged(nameof(ChatMessages));
+        });
     }
 
     private void CancelOperation()
@@ -278,7 +338,6 @@ public class ChatViewModel : ViewModelBase, IDisposable
         {
             toolMessage.ToolResult = result;
             toolMessage.ToolCompletedAt = DateTime.UtcNow;
-            _pendingToolCalls.Remove(toolCallId);
             _consoleLogger.LogInfo($"Tool call completed: {toolCallId}", LogSource.Chat);
         }
         else
@@ -347,7 +406,25 @@ public class ChatViewModel : ViewModelBase, IDisposable
                 Content = streamEvent,
                 IsStreaming = true
             };
+            AttachCompletedToolCall(newMessage);
             ChatMessages.Add(newMessage);
+        }
+    }
+
+    private void AttachCompletedToolCall(ChatMessage target)
+    {
+        var completed = _pendingToolCalls.Values
+            .Where(p => !string.IsNullOrEmpty(p.ToolResult))
+            .FirstOrDefault();
+        if (completed != null)
+        {
+            target.IsToolCall = true;
+            target.ToolName = completed.ToolName;
+            target.ToolArguments = completed.ToolArguments;
+            target.ToolResult = completed.ToolResult;
+            target.ToolCallId = completed.ToolCallId;
+            _pendingToolCalls.Remove(completed.ToolCallId!);
+            _consoleLogger.LogInfo($"[TOOL] Attached completed tool call '{completed.ToolName}' to assistant message", LogSource.Chat);
         }
     }
 
@@ -388,7 +465,6 @@ public class ChatViewModel : ViewModelBase, IDisposable
                         ToolArguments = toolArgs,
                         ToolCallId = toolId
                     };
-                    ChatMessages.Add(eventMessage);
                     RegisterToolCall(toolId, eventMessage);
                 }
                 break;
@@ -403,17 +479,8 @@ public class ChatViewModel : ViewModelBase, IDisposable
                     {
                         pendingMsg.ToolResult = toolResult;
                         pendingMsg.ToolCompletedAt = DateTime.UtcNow;
-                        _pendingToolCalls.Remove(toolId);
                         _consoleLogger.LogInfo($"[EVENT] Tool result stored for '{resultParts[0]}' ({toolId})", LogSource.Chat);
                     }
-                    var resultMessage = new ChatMessage
-                    {
-                        Role = "Tool",
-                        Content = $"Tool result: {toolResult}",
-                        ToolCallId = toolId,
-                        ToolResult = toolResult
-                    };
-                    ChatMessages.Add(resultMessage);
                 }
                 break;
 

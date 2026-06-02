@@ -63,6 +63,9 @@
             <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
             <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter" />
             <converters:StringToBrushConverter x:Key="StringToBrushConverter" />
+            <converters:BoolToStarConverter x:Key="BoolToStarConverter" />
+            <converters:BoolToCheckConverter x:Key="BoolToCheckConverter" />
+            <converters:BoolToSortTextConverter x:Key="BoolToSortTextConverter" />
 
             <Style x:Key="DarkComboBoxStyle" TargetType="ComboBox">
                 <Setter Property="Background" Value="{StaticResource SecondaryBrush}" />

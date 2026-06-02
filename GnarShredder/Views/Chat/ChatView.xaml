@@ -178,28 +178,23 @@
                                                      Margin="0,8,0,0" />
                                       </Expander>
 
-                                    <!-- Tool call result box -->
-                                    <Border Visibility="{Binding IsToolCall, Converter={StaticResource BoolToVisibilityConverter}}"
-                                            Background="{StaticResource SecondaryBrush}"
-                                            CornerRadius="8"
-                                            Padding="12"
-                                            Margin="0,4">
-                                        <StackPanel>
+                                    <!-- Collapsible tool call result -->
+                                    <Expander x:Name="ToolCallExpander"
+                                              Style="{StaticResource SystemMessageExpanderStyle}"
+                                              IsExpanded="False"
+                                              Visibility="Collapsed">
+                                        <Expander.Header>
                                             <TextBlock Text="{Binding ToolName, StringFormat='🔧 {0}'}"
-                                                       FontWeight="Bold" FontSize="13"
-                                                       Foreground="{StaticResource AccentBrush}" />
-                                            <TextBlock Text="{Binding ToolArguments}"
-                                                       FontSize="11"
-                                                       Foreground="{StaticResource TextDimBrush}"
-                                                       FontFamily="Consolas"
-                                                       Margin="0,2,0,0" />
-                                            <shared:CodeBox Content="{Binding ToolResult}"
-                                                             FilePath="{Binding ToolFilePath}"
-                                                             MaxLines="10"
-                                                             Margin="0,8,0,0"
-                                                             Visibility="{Binding ToolResult, Converter={StaticResource StringToVisibilityConverter}}" />
-                                        </StackPanel>
-                                    </Border>
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AccentBrush}"
+                                                       FontFamily="Segoe UI"
+                                                       FontSize="12" />
+                                        </Expander.Header>
+                                        <shared:CodeBox Content="{Binding ToolResult}"
+                                                         FilePath="{Binding ToolFilePath}"
+                                                         MaxLines="15"
+                                                         Margin="0,8,0,0" />
+                                    </Expander>
 
                                     <!-- Streaming cursor as separate element -->
                                     <TextBlock Text="▊"

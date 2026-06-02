@@ -179,6 +179,41 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+        <!-- Prompt Tab -->
+        <TabItem Header="📝 Prompt" Style="{StaticResource DarkTabItemStyle}">
+            <ScrollViewer Background="{StaticResource PrimaryBrush}">
+                <StackPanel Margin="15">
+                    <TextBlock Text="System Prompt (editable)"
+                               Style="{StaticResource BaseTextStyle}"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,8" />
+                    <TextBox AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             Padding="12,8"
+                             MinHeight="80"
+                             Background="{StaticResource SecondaryBrush}"
+                             Foreground="{StaticResource TextBrush}"
+                             BorderThickness="0"
+                             Text="{Binding Config.CustomSystemPrompt, UpdateSourceTrigger=LostFocus}"
+                             Margin="0,0,0,8" />
+                    <TextBlock Text="Effective System Prompt (read‑only)"
+                               Style="{StaticResource BaseTextStyle}"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,8" />
+                    <TextBox AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             Padding="12,8"
+                             MinHeight="60"
+                             MaxHeight="120"
+                             Background="{StaticResource SecondaryBrush}"
+                             Foreground="{StaticResource TextDimBrush}"
+                             BorderThickness="0"
+                             IsReadOnly="True"
+                             Text="{Binding EffectiveSystemPrompt, Mode=OneWay}"
+                             Margin="0,0,0,15" />
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

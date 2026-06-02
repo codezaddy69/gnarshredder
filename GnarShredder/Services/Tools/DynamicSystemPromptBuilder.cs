@@ -1,5 +1,6 @@
 using System.Text;
 using GnarShredder.Models.Console;
+using GnarShredder.Models.Core;
 using GnarShredder.Services.Logging;
 
 namespace GnarShredder.Services.Tools;
@@ -17,9 +18,12 @@ public class DynamicSystemPromptBuilder
         _logger = logger;
     }
 
-    public string Build(string? customSuffix = null)
+    public string Build(string? customSuffix = null, AppConfig? config = null)
     {
-        var tools = _registry.GetAllTools();
+        var allTools = _registry.GetAllTools();
+        var tools = config != null
+            ? allTools.Where(t => IsToolEnabled(t, config)).ToList()
+            : allTools;
 
         if (tools.Count == 0)
         {
@@ -42,10 +46,15 @@ public class DynamicSystemPromptBuilder
         sb.AppendLine("then read specific files. Use search tools (grep, glob) to find relevant code.");
         sb.AppendLine("Always verify file paths exist before reading.");
         sb.AppendLine();
-        sb.AppendLine("To invoke a tool, use the function calling API. When you decide a tool is needed,");
-        sb.AppendLine("respond with a function_call message containing the tool name and JSON arguments.");
-        sb.AppendLine("The system will execute the tool and return the result in a tool role message.");
-        sb.AppendLine("Always wait for the tool result before continuing the conversation.");
+        sb.AppendLine("To invoke a tool, respond with EXACTLY one JSON object on its own line:");
+        sb.AppendLine("{\"tool\": \"tool_name\", \"arguments\": {\"arg1\": \"val1\"}}");
+        sb.AppendLine();
+        sb.AppendLine("For example, to list the current directory:");
+        sb.AppendLine("{\"tool\": \"list_directory\", \"arguments\": {\"path\": \".\"}}");
+        sb.AppendLine();
+        sb.AppendLine("The system will parse this JSON, execute the tool, and return the result.");
+        sb.AppendLine("Only invoke one tool at a time. Wait for the result before continuing.");
+        sb.AppendLine("Make sure the JSON is valid and on a single line.");
 
         if (!string.IsNullOrWhiteSpace(customSuffix))
         {
@@ -63,5 +72,16 @@ public class DynamicSystemPromptBuilder
 
         _logger?.LogInfo($"Dynamic prompt built: {result.Length} chars, {tools.Count} tools.", LogSource.AI);
         return result;
+    }
+
+    private static bool IsToolEnabled(ITool tool, AppConfig config)
+    {
+        return tool.Name switch
+        {
+            "grep_search" => config.EnableGrepSearch,
+            "glob_search" => config.EnableGlobSearch,
+            "find_file" => config.EnableFindFile,
+            _ => true
+        };
     }
 }
