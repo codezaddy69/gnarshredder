@@ -8,6 +8,7 @@ using System.Windows.Input;
 using GnarShredder.Models.Core;
 using GnarShredder.Models.Console;
 using GnarShredder.Services.CLI;
+using GnarShredder.Services.Metadata;
 using GnarShredder.Services.Logging;
 using GnarShredder.Services.Shell;
 using GnarShredder.Services;
@@ -23,6 +24,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 {
     private string _selectedTab = "Chat";
     private readonly AppConfig _config;
+        private readonly IModelLoader _modelLoader;
     private readonly ICliProvider _cliProvider;
     private readonly ConsoleLogger _logger;
     private readonly BackgroundTaskService _backgroundTaskService;
@@ -196,7 +198,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand ClearChatCommand { get; }
     public ICommand CompactChatCommand { get; }
 
-    public MainViewModel(AppConfig config, ICliProvider cliProvider, ConsoleLogger logger, BackgroundTaskService backgroundTaskService, HistoryService historyService, DynamicSystemPromptBuilder promptBuilder, ToolRegistry toolRegistry)
+    public MainViewModel(AppConfig config, ICliProvider cliProvider, ConsoleLogger logger, BackgroundTaskService backgroundTaskService, HistoryService historyService, DynamicSystemPromptBuilder promptBuilder, ToolRegistry toolRegistry, IModelLoader modelLoader)
         {
             try
             {
@@ -205,6 +207,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 _logger = logger ?? throw new ArgumentNullException(nameof(logger));
                 _backgroundTaskService = backgroundTaskService ?? throw new ArgumentNullException(nameof(backgroundTaskService));
                 _historyService = historyService ?? throw new ArgumentNullException(nameof(historyService));
+                _modelLoader = modelLoader ?? throw new ArgumentNullException(nameof(modelLoader));
 
                 _logger.LogInfo("MainViewModel: dependencies resolved", LogSource.System);
 
@@ -270,32 +273,9 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 _logger.LogInfo("MainViewModel: commands initialized", LogSource.System);
 
                 // Refresh header when sub‑VM properties change
-                ChatViewModel!.PropertyChanged += (_, e) =>
-                {
-                    if (e.PropertyName == nameof(ChatViewModel.TokenDisplay) || e.PropertyName == nameof(ChatViewModel.IsProcessing))
-                        RefreshTabHeader();
-                };
-                ImageGenViewModel!.PropertyChanged += (_, e) =>
-                {
-                    if (e.PropertyName == nameof(ImageGenViewModel.TokenDisplay) || e.PropertyName == nameof(ImageGenViewModel.IsGenerating))
-                        RefreshTabHeader();
-                };
-
-                // React to config changes – UI updates + auto-persist
-                _config.PropertyChanged += (s, e) =>
-                {
-                    if (e.PropertyName == nameof(AppConfig.SessionId))
-                        OnPropertyChanged(nameof(ActiveSessionDisplay));
-                    if (e.PropertyName == nameof(AppConfig.NvidiaModel))
-                    {
-                        OnPropertyChanged(nameof(ActiveEngineDisplay));
-                        OnPropertyChanged(nameof(HeaderSelectedModel));
-                    }
-                    if (e.PropertyName == nameof(AppConfig.ProjectDirectory))
-                        _shellManager.SetWorkingDirectory(_config.ProjectDirectory);
-                    // Auto-persist on every change
-                    _config.Save();
-                };
+                ChatViewModel!.PropertyChanged += ChatViewModel_PropertyChanged;
+                ImageGenViewModel!.PropertyChanged += ImageGenViewModel_PropertyChanged;
+                _config.PropertyChanged += Config_PropertyChanged;
                 _logger.LogInfo("MainViewModel: config change handler registered", LogSource.System);
                 _logger.LogInfo("MainViewModel: initialization complete", LogSource.System);
             }
@@ -439,8 +419,40 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         };
     }
 
+    private void ChatViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ChatViewModel.TokenDisplay) || e.PropertyName == nameof(ChatViewModel.IsProcessing))
+            RefreshTabHeader();
+    }
+
+    private void ImageGenViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ImageGenViewModel.TokenDisplay) || e.PropertyName == nameof(ImageGenViewModel.IsGenerating))
+            RefreshTabHeader();
+    }
+
+    private void Config_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppConfig.SessionId))
+            OnPropertyChanged(nameof(ActiveSessionDisplay));
+        if (e.PropertyName == nameof(AppConfig.NvidiaModel))
+        {
+            OnPropertyChanged(nameof(ActiveEngineDisplay));
+            OnPropertyChanged(nameof(HeaderSelectedModel));
+        }
+        if (e.PropertyName == nameof(AppConfig.ProjectDirectory))
+            _shellManager.SetWorkingDirectory(_config.ProjectDirectory);
+        // Auto-persist on every change
+        _config.Save();
+    }
+
     public void Dispose()
     {
+        if (ChatViewModel != null)
+            ChatViewModel.PropertyChanged -= ChatViewModel_PropertyChanged;
+        if (ImageGenViewModel != null)
+            ImageGenViewModel.PropertyChanged -= ImageGenViewModel_PropertyChanged;
+        _config.PropertyChanged -= Config_PropertyChanged;
         ImageGenViewModel?.Dispose();
         ChatViewModel?.Dispose();
     }

@@ -11,6 +11,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
@@ -23,79 +24,50 @@
 
         <!-- Search, Sort, Filter Bar -->
         <Grid Grid.Row="1" Margin="0,0,0,8">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
 
-            <!-- Row 0: Search + Sort buttons -->
-            <Grid Grid.Row="0" Margin="0,0,0,6">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+            <!-- Search -->
+            <TextBox Grid.Column="0" 
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     Padding="8,6"
+                     Background="{StaticResource SecondaryBrush}"
+                     Foreground="{StaticResource TextBrush}"
+                     BorderThickness="0"
+                     Margin="0,0,10,0">
+                <TextBox.Style>
+                    <Style TargetType="TextBox">
+                        <Style.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter Property="Background">
+                                    <Setter.Value>
+                                        <VisualBrush Stretch="None" AlignmentX="Left">
+                                            <VisualBrush.Visual>
+                                                <TextBlock Text="  Search models..." 
+                                                           Foreground="{StaticResource TextDimBrush}"
+                                                           FontStyle="Italic"/>
+                                            </VisualBrush.Visual>
+                                        </VisualBrush>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBox.Style>
+            </TextBox>
 
-                <TextBox Grid.Column="0" 
-                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                         Padding="8,6"
-                         Background="{StaticResource SecondaryBrush}"
-                         Foreground="{StaticResource TextBrush}"
-                         BorderThickness="0"
-                         Margin="0,0,10,0">
-                    <TextBox.Style>
-                        <Style TargetType="TextBox">
-                            <Style.Triggers>
-                                <Trigger Property="Text" Value="">
-                                    <Setter Property="Background">
-                                        <Setter.Value>
-                                            <VisualBrush Stretch="None" AlignmentX="Left">
-                                                <VisualBrush.Visual>
-                                                    <TextBlock Text="  Search models..." 
-                                                               Foreground="{StaticResource TextDimBrush}"
-                                                               FontStyle="Italic"/>
-                                                </VisualBrush.Visual>
-                                            </VisualBrush>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBox.Style>
-                </TextBox>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,10,0">
-                    <TextBlock Text="Sort:" VerticalAlignment="Center" 
-                               Foreground="{StaticResource TextBrush}" Margin="0,0,5,0" FontWeight="SemiBold"/>
-                    <ComboBox Width="140" 
-                              ItemsSource="{Binding SortOptions}"
-                              SelectedValue="{Binding SortColumn}"
-                              SelectedValuePath="Column"
-                              DisplayMemberPath="DisplayName"
-                              Background="{StaticResource SecondaryBrush}"
-                              Foreground="{StaticResource TextBrush}"/>
-                </StackPanel>
-
-                <ToggleButton Grid.Column="2" 
-                              IsChecked="{Binding SortAscending}"
-                              Content="{Binding SortAscending, Converter={StaticResource BoolToSortTextConverter}}"
-                              Background="{StaticResource SecondaryBrush}"
-                              Foreground="{StaticResource TextBrush}"
-                              Padding="10,6"
-                              Margin="0,0,10,0"/>
-
-                <Button Grid.Column="3" 
-                        Content="Refresh" 
-                        Command="{Binding RefreshCommand}"
-                        Style="{StaticResource GlassButtonStyle}"
-                        Padding="12,6"/>
-            </Grid>
-
-            <!-- Row 1: Filters -->
-            <WrapPanel Grid.Row="1" Orientation="Horizontal">
+            <!-- Refresh Button -->
+            <Button Grid.Column="1" 
+                    Content="Refresh" 
+                    Command="{Binding RefreshCommand}"
+                    Style="{StaticResource GlassButtonStyle}"
+                    Padding="12,6"/>
+        </Grid>
+            <WrapPanel Grid.Row="2" Orientation="Horizontal">
                 <TextBlock Text="Filters:" VerticalAlignment="Center" 
-                           Foreground="{StaticResource TextBrush}" 
+
                            Margin="0,0,8,0" FontWeight="SemiBold"/>
 
                 <ComboBox Width="120" 
@@ -134,10 +106,9 @@
                         Padding="10,4"
                         VerticalAlignment="Center"/>
             </WrapPanel>
-        </Grid>
 
         <!-- Models DataGrid -->
-        <DataGrid Grid.Row="2" 
+        <DataGrid Grid.Row="3" 
                   ItemsSource="{Binding FilteredModels}"
                   SelectedItem="{Binding SelectedModel}"
                   AutoGenerateColumns="False"
@@ -147,7 +118,7 @@
                   CanUserDeleteRows="False"
                   CanUserReorderColumns="True"
                   CanUserResizeColumns="True"
-                  CanUserSortColumns="False"
+                  CanUserSortColumns="True"
                   GridLinesVisibility="Horizontal"
                   HeadersVisibility="Column"
                   RowBackground="{StaticResource SecondaryBrush}"
@@ -155,7 +126,14 @@
                   BorderThickness="1"
                   BorderBrush="{StaticResource TextDimBrush}"
                   Background="{StaticResource PrimaryBrush}"
-                  Foreground="{StaticResource TextBrush}"
+                   Foreground="{StaticResource TextBrush}">
+                   <DataGrid.ColumnHeaderStyle>
+                      <Style TargetType="DataGridColumnHeader">
+                          <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                          <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                          <Setter Property="FontWeight" Value="SemiBold"/>
+                      </Style>
+                  </DataGrid.ColumnHeaderStyle>
                   VirtualizingPanel.IsVirtualizing="True"
                   VirtualizingPanel.VirtualizationMode="Recycling"
                   EnableRowVirtualization="True">
@@ -268,7 +246,7 @@
         </DataGrid>
 
         <!-- Status Bar -->
-        <Grid Grid.Row="3" Margin="0,8,0,0">
+        <Grid Grid.Row="4" Margin="0,8,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -295,7 +273,7 @@
         </Grid>
 
         <!-- Loading Overlay -->
-        <Border Grid.Row="0" Grid.RowSpan="4" 
+        <Border Grid.Row="0" Grid.RowSpan="5" 
                 Background="#80000000"
                 Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">

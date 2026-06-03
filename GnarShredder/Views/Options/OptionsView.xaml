@@ -35,7 +35,7 @@
                                  Text="{Binding Config.NvidiaBaseUrl, UpdateSourceTrigger=LostFocus}"/>
 
                         <TextBlock Text="Sort models by" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
-                        <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                        <ComboBox x:Name="ModelSortComboBox" Style="{StaticResource DarkComboBoxStyle}"
                                   ItemsSource="{Binding ModelSortOptions}" SelectedItem="{Binding SelectedModelSort}"/>
 
                         <TextBlock Text="How many models to show" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
@@ -87,7 +87,7 @@
                                       PasswordChar="*" x:Name="ApiKeyBox" PasswordChanged="OnApiKeyPasswordChanged"/>
 
                         <TextBlock Text="Provider" Style="{StaticResource BaseTextStyle}" FontWeight="SemiBold" Margin="0,15,0,10"/>
-                        <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                        <ComboBox x:Name="ProviderComboBox" Style="{StaticResource DarkComboBoxStyle}"
                                   ItemsSource="{Binding ImageGenViewModel.AvailableProviders}"
                                   SelectedItem="{Binding ImageGenViewModel.SelectedProvider}"/>
 

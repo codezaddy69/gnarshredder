@@ -13,14 +13,14 @@
     <Resource Include="assets\shred.png" />
   </ItemGroup>
 
-    <ItemGroup>
-      <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
-<PackageReference Include="OpenAI" Version="2.9.1" />
-      <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.3" />
-      <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.3" />
-      <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.3" />
-      <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.3" />
-      <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.3" />
-    </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <PackageReference Include="OpenAI" Version="2.9.1" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.3" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.3" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.3" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.3" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.3" />
+  </ItemGroup>
 
 </Project>

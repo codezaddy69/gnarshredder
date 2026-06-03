@@ -33,8 +33,11 @@ public class BackgroundShellManager
         }
     }
 
-    public async Task<ShellCommandResult> ExecuteCommandAsync(string command, LogSource source, bool requireConfirmation = false)
+    public async Task<ShellCommandResult> ExecuteCommandAsync(string command, LogSource source)
     {
+        ArgumentException.ThrowIfNullOrEmpty(command);
+    if (command.Length > 1024)
+        throw new ArgumentException("Command exceeds maximum length of 1024 characters");
         var tcs = new TaskCompletionSource<ShellCommandResult>();
 
         await _semaphore.WaitAsync();
@@ -67,40 +70,40 @@ public class BackgroundShellManager
 
     private async Task ProcessQueueAsync()
     {
-        await _semaphore.WaitAsync();
-        try
+        while (true)
         {
-            if (_commandQueue.Count == 0) return;
-
-            var (command, source, completionSource) = _commandQueue.Dequeue();
-
+            await _semaphore.WaitAsync();
             try
             {
-                var result = await ExecuteShellCommandInternalAsync(command, source);
-                completionSource.SetResult(result);
-            }
-            catch (Exception ex)
-            {
-                _logCallback(new ConsoleLogEntry
+                if (_commandQueue.Count == 0)
                 {
-                    Level = LogLevel.Error,
-                    Source = source,
-                    Content = $"Command failed: {ex.Message}",
-                    Traceback = ex.StackTrace
-                });
-                completionSource.SetException(ex);
+                    Interlocked.Exchange(ref _processing, 0);
+                    return;
+                }
+
+                var (command, source, completionSource) = _commandQueue.Dequeue();
+
+                try
+                {
+                    var result = await ExecuteShellCommandInternalAsync(command, source);
+                    completionSource.SetResult(result);
+                }
+                catch (Exception ex)
+                {
+                    _logCallback(new ConsoleLogEntry
+                    {
+                        Level = LogLevel.Error,
+                        Source = source,
+                        Content = $"Command failed: {ex.Message}",
+                        Traceback = ex.StackTrace
+                    });
+                    completionSource.SetException(ex);
+                }
             }
-        }
-        finally
-        {
-            _semaphore.Release();
-        }
-
-        Interlocked.Exchange(ref _processing, 0);
-
-        if (_commandQueue.Count > 0)
-        {
-            _ = ProcessQueueAsync();
+            finally
+            {
+                _semaphore.Release();
+            }
         }
     }
 

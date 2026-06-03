@@ -161,8 +161,14 @@ public class GrepSearchTool : ITool
                 {
                     _logger?.LogWarning($"[TOOL] grep_search regex timeout on: {file}", LogSource.AI);
                 }
-                catch (UnauthorizedAccessException) { }
-                catch (IOException) { }
+                catch (UnauthorizedAccessException ex)
+                {
+                    _logger?.LogWarning($"[TOOL] grep_search access denied: {ex.Message}", LogSource.AI);
+                }
+                catch (IOException ex)
+                {
+                    _logger?.LogWarning($"[TOOL] grep_search IO error: {ex.Message}", LogSource.AI);
+                }
             }
 
             if (results.Count == 0)

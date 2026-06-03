@@ -114,19 +114,19 @@ public class GlobSearchTool : ITool
                     {
                         if (count >= maxResults) break;
                         ct.ThrowIfCancellationRequested();
-                        AddGlobResults(dir, filePattern, results, ref count, maxResults);
+                        AddGlobResults(dir, filePattern, results, ref count, maxResults, _logger);
                     }
                     var remainingDirs = dirs;
                 }
                 else
                 {
-                    AddGlobResults(searchRoot, pattern.Replace("**", "*"), results, ref count, maxResults);
+                    AddGlobResults(searchRoot, pattern.Replace("**", "*"), results, ref count, maxResults, _logger);
                 }
             }
             else
             {
                 // Non-recursive glob — search just the root directory
-                AddGlobResults(searchRoot, pattern, results, ref count, maxResults);
+                AddGlobResults(searchRoot, pattern, results, ref count, maxResults, _logger);
             }
 
             if (results.Count == 0)
@@ -150,7 +150,7 @@ public class GlobSearchTool : ITool
         }
     }
 
-    private static void AddGlobResults(string directory, string filePattern, List<object> results, ref int count, int maxResults)
+    private static void AddGlobResults(string directory, string filePattern, List<object> results, ref int count, int maxResults, ConsoleLogger? logger)
     {
         try
         {
@@ -171,7 +171,13 @@ public class GlobSearchTool : ITool
                 count++;
             }
         }
-        catch (UnauthorizedAccessException) { }
-        catch (DirectoryNotFoundException) { }
+        catch (UnauthorizedAccessException ex)
+        {
+            logger?.LogWarning($"[TOOL] glob_search access denied: {ex.Message}", LogSource.AI);
+        }
+        catch (DirectoryNotFoundException ex)
+        {
+            logger?.LogWarning($"[TOOL] glob_search dir not found: {ex.Message}", LogSource.AI);
+        }
     }
 }

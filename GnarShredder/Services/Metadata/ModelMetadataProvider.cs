@@ -47,9 +47,13 @@ public class ModelMetadataProvider
         string sortBy = "Alphabetical",
         CancellationToken cancellationToken = default)
     {
+        // Apply a hard timeout (10 seconds) to avoid indefinite hangs when the API is unreachable.
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var linkedToken = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token).Token;
+
         return await _cache.GetModelsAsync(async () =>
         {
-            var apiModels = await FetchFromApiAsync(apiKey, baseUrl, cancellationToken);
+            var apiModels = await FetchFromApiAsync(apiKey, baseUrl, linkedToken);
             
             List<ModelInfo> enriched;
             if (apiModels.Count == 0)
@@ -83,34 +87,40 @@ public class ModelMetadataProvider
     /// <summary>
     /// Fetches raw models from the NVIDIA API.
     /// </summary>
-    private async Task<List<OpenAIModel>> FetchFromApiAsync(
-        string apiKey,
-        string baseUrl,
-        CancellationToken cancellationToken)
-    {
-        try
+        private async Task<List<OpenAIModel>> FetchFromApiAsync(
+            string apiKey,
+            string baseUrl,
+            CancellationToken cancellationToken)
         {
-            var clientOptions = new OpenAIClientOptions { Endpoint = new Uri(baseUrl) };
-            var client = new OpenAIClient(new System.ClientModel.ApiKeyCredential(apiKey), clientOptions);
-            
-            var response = await client.GetOpenAIModelClient().GetModelsAsync(cancellationToken);
-            var models = response.Value.ToList();
-
-            if (models.Count == 0)
+            try
             {
-                // Return empty list - fallback will be handled by caller with GetKnownFreeModels()
+                var clientOptions = new OpenAIClientOptions { Endpoint = new Uri(baseUrl) };
+                var client = new OpenAIClient(new System.ClientModel.ApiKeyCredential(apiKey), clientOptions);
+                
+                var response = await client.GetOpenAIModelClient().GetModelsAsync(cancellationToken);
+                var models = response.Value.ToList();
+
+                if (models.Count == 0)
+                {
+                    // Return empty list - fallback will be handled by caller with GetKnownFreeModels()
+                    return new List<OpenAIModel>();
+                }
+
+                return models;
+            }
+            catch (TaskCanceledException)
+            {
+                // Timeout or explicit cancellation – treat as no data, fallback to free models.
+                System.Diagnostics.Debug.WriteLine("[ModelMetadata] API fetch timed out.");
                 return new List<OpenAIModel>();
             }
-
-            return models;
+            catch (Exception ex)
+            {
+                // Other errors – fallback to empty list.
+                System.Diagnostics.Debug.WriteLine($"[ModelMetadata] API fetch failed: {ex.Message}");
+                return new List<OpenAIModel>();
+            }
         }
-        catch (Exception ex)
-        {
-            // Fallback to empty list on error - caller will use GetKnownFreeModels()
-            System.Diagnostics.Debug.WriteLine($"[ModelMetadata] API fetch failed: {ex.Message}");
-            return new List<OpenAIModel>();
-        }
-    }
 
     /// <summary>
     /// Creates a list of ModelInfo from known free models (fallback when API unavailable).
@@ -153,7 +163,7 @@ public class ModelMetadataProvider
     /// <summary>
     /// Enriches a raw API model with comprehensive metadata.
     /// </summary>
-    private ModelInfo EnrichModel(OpenAIModel apiModel)
+    public ModelInfo EnrichModel(OpenAIModel apiModel)
     {
         var metadata = GetKnownMetadata(apiModel.Id);
         

@@ -32,6 +32,7 @@ public class AppConfig : INotifyPropertyChanged
     private long _searchMaxFileSize = 10 * 1024 * 1024; // 10 MB
     private string _selectedEngine = "NVIDIA";
     private bool _showFreeModelsOnly = false;
+        private bool _forceUseFreeModels = false;
     private bool _enableGrepSearch = true;
     private bool _enableGlobSearch = true;
     private bool _enableFindFile = true;
@@ -111,6 +112,16 @@ public double Temperature
         {
             get => _showFreeModelsOnly;
             set { if (_showFreeModelsOnly != value) { _showFreeModelsOnly = value; OnPropertyChanged(); } }
+        }
+
+        /// <summary>
+        /// When true, skips any remote model fetch and uses only the known free‑model list.
+        /// Useful for offline scenarios or when the NVIDIA endpoint is unreachable.
+        /// </summary>
+        public bool ForceUseFreeModels
+        {
+            get => _forceUseFreeModels;
+            set { if (_forceUseFreeModels != value) { _forceUseFreeModels = value; OnPropertyChanged(); } }
         }
 
         public bool EnableGrepSearch

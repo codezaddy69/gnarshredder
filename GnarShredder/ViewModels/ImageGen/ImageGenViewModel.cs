@@ -455,7 +455,10 @@ public class ImageGenViewModel : ViewModelBase, IDisposable
             System.IO.File.AppendAllText(DebugLogPath, line);
             System.Diagnostics.Debug.WriteLine(line.TrimEnd());
         }
-        catch { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"DebugLog failed: {ex.Message}");
+        }
     }
 
     public async Task DawnPatrol_RefreshModelsAsync()
@@ -688,10 +691,10 @@ public class ImageGenViewModel : ViewModelBase, IDisposable
         DebugLog($"NVCF response: {json.Length} chars | preview: {json[..Math.Min(500, json.Length)]}");
         DebugLog($"NVCF response keys: {string.Join(", ", System.Text.Json.JsonDocument.Parse(json).RootElement.EnumerateObject().Select(p => p.Name))}");
 
-        return ParseNVCFResponse(json, prompt, ct);
+        return await ParseNVCFResponse(json, prompt, ct);
     }
 
-    private List<GeneratedImage> ParseNVCFResponse(string json, string prompt, CancellationToken ct)
+    private async Task<List<GeneratedImage>> ParseNVCFResponse(string json, string prompt, CancellationToken ct)
     {
         var images = new List<GeneratedImage>();
 
@@ -724,12 +727,12 @@ public class ImageGenViewModel : ViewModelBase, IDisposable
                         {
                             try
                             {
-                                using var imgResponse = _httpClient.GetAsync(urlStr, ct).Result;
+                                using var imgResponse = await _httpClient.GetAsync(urlStr, ct);
                                 if (imgResponse.IsSuccessStatusCode)
                                 {
-                                    using var imgStream = imgResponse.Content.ReadAsStreamAsync(ct).Result;
+                                    using var imgStream = await imgResponse.Content.ReadAsStreamAsync(ct);
                                     using var ms = new MemoryStream();
-                                    imgStream.CopyTo(ms);
+                                    await imgStream.CopyToAsync(ms, ct);
                                     ms.Position = 0;
                                     var image = new BitmapImage();
                                     image.BeginInit();
@@ -740,7 +743,10 @@ public class ImageGenViewModel : ViewModelBase, IDisposable
                                     images.Add(new GeneratedImage { Prompt = prompt, ImageSource = image, ImageUrl = urlStr });
                                 }
                             }
-                            catch { }
+                            catch (Exception ex)
+                            {
+                                DebugLog($"Image download error for {urlStr}: {ex.Message}");
+                            }
                         }
                     }
                 }

@@ -147,7 +147,10 @@ public class ProjectViewModel : ViewModelBase
                     });
                 }
             }
-            catch (UnauthorizedAccessException) { }
+            catch (UnauthorizedAccessException ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Access denied for directory {dir.FullName}: {ex.Message}");
+            }
         }
 
         return root;

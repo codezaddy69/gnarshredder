@@ -48,7 +48,10 @@ namespace GnarShredder.Services
                         sessions.Add(session);
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Failed to load chat session from {file}: {ex.Message}");
+                }
             }
 
             return sessions;
@@ -75,8 +78,9 @@ namespace GnarShredder.Services
                 var json = File.ReadAllText(CommandsFile);
                 return JsonSerializer.Deserialize<ObservableCollection<ShellCommand>>(json) ?? new ObservableCollection<ShellCommand>();
             }
-            catch
+            catch (Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine($"Failed to load shell commands: {ex.Message}");
                 return new ObservableCollection<ShellCommand>();
             }
         }

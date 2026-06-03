@@ -662,9 +662,9 @@ RECENT: [last 2-3 exchanges]";
             File.WriteAllText(filePath, content);
             _consoleLogger.LogInfo($"Chat exported to {filePath}", LogSource.Chat);
         }
-        catch
+        catch (Exception ex)
         {
-            // Error handled silently
+            System.Diagnostics.Debug.WriteLine($"Chat export failed: {ex.Message}");
         }
     }
 
